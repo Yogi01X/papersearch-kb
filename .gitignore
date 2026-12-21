@@ -6,3 +6,4 @@ local/
 *.csv
 .env
 __pycache__/
+!dist/PaperSearch-KB-0.4.0.xpi

@@ -1,6 +1,6 @@
 # PaperSearch KB
 
-[![Download XPI v0.4.0](https://img.shields.io/badge/Download_XPI-v0.4.0-2e7d32?style=for-the-badge&logo=zotero&logoColor=white)](https://github.com/Yogi01X/papersearch-kb/releases/download/v0.4.0/PaperSearch-KB-0.4.0.xpi)
+[![Download XPI v0.4.0](https://img.shields.io/badge/Download_XPI-v0.4.0-2e7d32?style=for-the-badge&logo=zotero&logoColor=white)](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.4.0/dist/PaperSearch-KB-0.4.0.xpi)
 [![Installation guide](https://img.shields.io/badge/Installation-guide-2e7d32?style=for-the-badge)](#install)
 [![Download source ZIP](https://img.shields.io/badge/Source-ZIP-2e7d32?style=for-the-badge&logo=github)](https://github.com/Yogi01X/papersearch-kb/archive/refs/tags/v0.4.0.zip)
 
@@ -13,7 +13,7 @@ Search polymer literature in Zotero, compare repeat units and trace measurements
 
 ## Install
 
-1. Download [PaperSearch-KB-0.4.0.xpi](https://github.com/Yogi01X/papersearch-kb/releases/download/v0.4.0/PaperSearch-KB-0.4.0.xpi). Save the file if your browser offers to install it.
+1. Download [PaperSearch-KB-0.4.0.xpi](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.4.0/dist/PaperSearch-KB-0.4.0.xpi). Save the file if your browser offers to install it.
 2. In Zotero Desktop 10, open **Tools → Plugins → gear → Install Plugin From File** and select the XPI.
 3. Select a collection and open **Tools → PaperSearch Knowledge Base**. Choose **Scan now**. Use **Combine folders** to search multiple collections.
 
