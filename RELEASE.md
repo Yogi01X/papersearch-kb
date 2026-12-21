@@ -1,9 +1,9 @@
-## Zotero updates
+## Choose a scan folder in Zotero
 
-[Download PaperSearch-KB-0.4.1.xpi](https://github.com/Yogi01X/papersearch-kb/releases/download/v0.4.1/PaperSearch-KB-0.4.1.xpi)
+- Search collection paths with **Choose folder** and confirm with **Use selection**. Switching collections keeps you in the same window unless that workspace is already open.
+- Use **Combine folders** to see how many collections are selected, including those hidden by a search. Clear the selection in one click.
+- Newly created collections appear when you reopen the picker. Long names wrap on smaller screens.
 
-If you use v0.4.0 or earlier, install this XPI once through **Tools → Plugins → gear → Install Plugin From File**. Keep your existing installation in place. This build keeps the same plugin ID and workspace format.
+Changing folders does not start a scan. Check the workspace title and subcollection setting, then click **Scan now** or **Rescan**.
 
-Future releases are discoverable through **Check for Updates** in Zotero’s plugin manager. Automatic installation follows your Zotero settings. The update feed includes a SHA-256 digest and Zotero 10 compatibility bounds.
-
-[User guide](https://github.com/Yogi01X/papersearch-kb/blob/v0.4.1/docs/guide.md)
+From 0.4.1, use **Tools > Plugins > gear > Check for Updates**. For older versions, install the attached XPI once.

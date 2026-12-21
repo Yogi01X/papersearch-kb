@@ -1,8 +1,8 @@
 # PaperSearch KB
 
-[![Download XPI v0.4.1](https://img.shields.io/badge/Download_XPI-v0.4.1-2e7d32?style=for-the-badge&logo=zotero&logoColor=white)](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.4.1/dist/PaperSearch-KB-0.4.1.xpi)
+[![Download XPI v0.4.2](https://img.shields.io/badge/Download_XPI-v0.4.2-2e7d32?style=for-the-badge&logo=zotero&logoColor=white)](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.4.2/dist/PaperSearch-KB-0.4.2.xpi)
 [![Installation guide](https://img.shields.io/badge/Installation-guide-2e7d32?style=for-the-badge)](#install)
-[![Download source ZIP](https://img.shields.io/badge/Source-ZIP-2e7d32?style=for-the-badge&logo=github)](https://github.com/Yogi01X/papersearch-kb/archive/refs/tags/v0.4.1.zip)
+[![Download source ZIP](https://img.shields.io/badge/Source-ZIP-2e7d32?style=for-the-badge&logo=github)](https://github.com/Yogi01X/papersearch-kb/archive/refs/tags/v0.4.2.zip)
 
 [![Zotero 10](https://img.shields.io/badge/Zotero-10-2e7d32)](#install)
 [![Tests](https://github.com/Yogi01X/papersearch-kb/actions/workflows/test.yml/badge.svg)](https://github.com/Yogi01X/papersearch-kb/actions/workflows/test.yml)
@@ -13,11 +13,11 @@ Search polymer literature in Zotero, compare repeat units and trace measurements
 
 ## Install
 
-1. Download [PaperSearch-KB-0.4.1.xpi](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.4.1/dist/PaperSearch-KB-0.4.1.xpi). Save the file if your browser offers to install it.
+1. Download [PaperSearch-KB-0.4.2.xpi](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.4.2/dist/PaperSearch-KB-0.4.2.xpi). Save the file if your browser offers to install it.
 2. In Zotero Desktop 10, open **Tools → Plugins → gear → Install Plugin From File** and select the XPI.
-3. Select a collection and open **Tools → PaperSearch Knowledge Base**. Choose **Scan now**. Use **Combine folders** to search multiple collections.
+3. Select a collection and open **Tools → PaperSearch Knowledge Base**. Use **Choose folder** to search for a Zotero collection or **Combine folders** to select several. Click **Use selection**, then **Scan now**.
 
-Upgrading from an earlier version? Back up the papersearch-kb folder in your Zotero data directory, install the new XPI and rescan. If you have v0.4.0 or earlier, install v0.4.1 manually once. Future updates use Zotero’s plugin manager. Choose **Tools → Plugins → gear → Check for Updates** to check on demand. Background installation follows your Zotero preferences. [Update feed](updates.json)
+Already running v0.4.1 or later? Choose **Tools → Plugins → gear → Check for Updates** to check on demand. Background installation follows your Zotero preferences. For v0.4.0 or earlier, install v0.4.2 manually once to enable future updates. [Update feed](updates.json)
 
 ## Try a polymer comparison
 

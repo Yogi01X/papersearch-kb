@@ -53,20 +53,12 @@ function shutdown(){
   for(let window of Zotero.getMainWindows()) onMainWindowUnload({window});
   registration?.destruct();
 }
-async function launch(win,scope){
+async function launch(win,scope,replace){
   let pane=win.ZoteroPane, lib=scope?.lib??pane.getSelectedLibraryID();
   if(!lib)throw Error("Select a Zotero library first.");
   let col=scope?(scope.key?Zotero.Collections.getByLibraryAndKey(lib,scope.key):null):pane.getSelectedCollection();
   if((scope?.key&&!col)||col?.deleted)throw Error("This collection no longer exists.");
-  let folders=[{key:"",name:Zotero.Libraries.get(lib).name+" / All papers"}];
-  function descend(children,prefix){
-    for(let c of children){
-      if(c.deleted)continue;
-      folders.push({key:c.key,name:prefix+c.name});
-      descend(c.getChildCollections(),prefix+c.name+" / ");
-    }
-  }
-  descend(Zotero.Collections.getByLibrary(lib).filter(c=>!c.parentID),"");
+  const folders=collectFolders(lib);
   const keys=scope?.keys||[col?.key||""];
   const cols=keys.filter(Boolean).map(k=>Zotero.Collections.getByLibraryAndKey(lib,k));
   if(cols.some(c=>!c||c.deleted))throw Error("Collection unavailable. Reopen PaperSearch.");
@@ -83,12 +75,13 @@ async function launch(win,scope){
   let file=PathUtils.join(dir,key+".json");
   let bridge={
     title:keys.map(k=>folders.find(c=>c.key===k)?.name||k).join(" + "),file,keys,
-    folders,folder:col?.key||"",library:lib,
+    listFolders:()=>collectFolders(lib),folder:col?.key||"",library:lib,
     switchFolder:async id=>{
       const selected=[...new Set(Array.isArray(id)?id:[id])].sort();
+      const folders=collectFolders(lib);
       if(!selected.length||selected.some(k=>!folders.some(f=>f.key===k))||
          (selected.length>1&&selected.includes("")))throw Error("Choose folders or the entire library.");
-      await launch(win,{lib,key:selected[0],keys:selected});
+      await launch(win,{lib,key:selected[0],keys:selected},w);
     },
     read:async()=>await IOUtils.exists(file)?JSON.parse(await IOUtils.readUTF8(file)):null,
     write:async data=>{
@@ -161,7 +154,24 @@ async function launch(win,scope){
       else await pane.selectItem(item.id);
     }
   };
-  let w=win.openDialog("chrome://psknowledge/content/index.html","","chrome,centerscreen,resizable,width=1180,height=790",bridge);
+  let w=replace;
+  if(w){
+    await w.activateWorkspace(bridge);
+    for(const [k,panel] of panels)if(panel===w)panels.delete(k);
+  }else w=win.openDialog("chrome://psknowledge/content/index.html","","chrome,centerscreen,resizable,width=1180,height=790",bridge);
   panels.set(key,w);
 }
 
+
+function collectFolders(lib){
+  let folders=[{key:"",name:Zotero.Libraries.get(lib).name+" / All papers"}];
+  function descend(children,prefix){
+    for(let c of children){
+      if(c.deleted)continue;
+      folders.push({key:c.key,name:prefix+c.name});
+      descend(c.getChildCollections(),prefix+c.name+" / ");
+    }
+  }
+  descend(Zotero.Collections.getByLibrary(lib).filter(c=>!c.parentID),"");
+  return folders;
+}

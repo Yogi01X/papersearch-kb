@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const api=window.arguments[0];
+let api=window.arguments[0];
 let db, selected, scanning=false, stop=false, pending=Promise.resolve(), dirty=false, limit=60;
 function status(t){$("status").textContent=t}
 function fail(e){status("Error · "+e.message);console.error(e)}
@@ -16,52 +16,68 @@ async function save(){
  pending=pending.catch(()=>{}).then(()=>api.write(snapshot));
  await pending;
 }
+async function activateWorkspace(next){
+ await pending;
+ const data=await next.read()||fresh();
+ if(data.version!==1||typeof data.terms!=="string")throw Error("Unsupported database version");
+ api=next;db=data;selected=undefined;dirty=false;limit=60;
+ $("query").value="";$("filter").selectedIndex=0;
+ $("scan").textContent=db.summary?"Rescan":"Scan now";
+ await init();
+}
+function pickFolders(multiple){
+ const dialog=$("sets"),list=$("choices"),search=$("findFolder"),apply=$("openSet");
+ const folders=api.listFolders().filter(f=>!multiple||f.key);
+ $("pickerTitle").textContent=multiple?"Combine folders":"Choose folder";
+ $("pickerHelp").textContent=multiple?"Select Zotero collections. Shared papers count once.":"Choose a Zotero collection or the entire library. Click Scan now when ready.";
+ list.replaceChildren();search.value="";
+ const rows=folders.map(f=>{
+   const label=el("label",list),input=el("input",label);
+   input.type=multiple?"checkbox":"radio";input.name="collection";input.value=f.key;
+   input.checked=(multiple||api.keys.length===1)&&api.keys.includes(f.key);
+   el("span",label,f.name);
+   return {label,input,name:norm(f.name),title:f.name};
+ });
+ let busy=false;
+ const chosen=()=>rows.filter(r=>r.input.checked);
+ function refresh(){
+   const query=norm(search.value);
+   for(const r of rows)r.label.hidden=!r.name.includes(query);
+   const visible=rows.filter(r=>!r.label.hidden),picked=chosen();
+   const hidden=picked.filter(r=>r.label.hidden).length;
+   apply.disabled=busy||!picked.length||(!multiple&&!!hidden);
+   $("clearFolders").disabled=busy||!picked.length;
+   $("pickerInfo").textContent=(visible.length?visible.length+" shown":"No matching collections")+" / "+
+     (multiple?picked.length+" selected"+(hidden?" ("+hidden+" hidden by filter)":""):picked[0]?.title||"Select a folder");
+ }
+ $("clearFolders").hidden=!multiple;
+ $("clearFolders").onclick=()=>{for(const r of rows)r.input.checked=false;refresh()};
+ search.oninput=list.onchange=refresh;
+ dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ $("dismiss").onclick=()=>{if(!busy)dialog.close()};
+ apply.onclick=async()=>{
+   if(busy||apply.disabled)return;
+   const keys=chosen().map(r=>r.input.value).sort();
+   if(JSON.stringify(keys)===JSON.stringify(Array.from(api.keys).sort())){dialog.close();return}
+   if(!discard())return;
+   busy=true;refresh();list.inert=true;search.disabled=$("dismiss").disabled=true;
+   try{await api.switchFolder(keys);dialog.close()}
+   catch(e){busy=false;refresh();$("pickerInfo").textContent=e.message}
+   finally{list.inert=false;search.disabled=$("dismiss").disabled=false}
+ };
+ refresh();dialog.showModal();search.focus();list.scrollTop=0;
+}
 async function init(){
- db=await api.read()||fresh();
- if(db.version!==1)throw Error("Unsupported database version");
  db.terms=db.terms.replace(/^PBTTT \| PBTTT-C14 \| PBTTT-C12$/m,"PBTTT\nPBTTT-C14\nPBTTT-C12");
  $("title").textContent=api.title;
  document.title=api.title+" · PaperSearch";
- for(let folder of api.folders){
-   const opt=el("option",$("folder"),folder.name);
-   opt.value=folder.key;
- }
- const active=api.keys.length>1?"@set":api.folder;
- if(active==="@set")el("option",$("folder"),api.keys.length+" collections · "+api.title).value=active;
- $("folder").value=active;
- $("combine").onclick=()=>{
-   $("choices").replaceChildren();$("findFolder").value="";
-   for(let f of api.folders.filter(f=>f.key)){
-     let l=el("label",$("choices")),n=el("input",l);n.type="checkbox";n.value=f.key;
-     n.checked=api.keys.includes(f.key);l.append(" "+f.name);
-   }
-   $("sets").showModal();
- };
- $("findFolder").oninput=()=>{
-   for(let l of $("choices").children)l.hidden=!norm(l.textContent).includes(norm($("findFolder").value));
- };
- $("dismiss").onclick=()=>$("sets").close();
- $("openSet").onclick=async()=>{
-   const keys=Array.from($("choices").querySelectorAll("input:checked"),n=>n.value);
-   if(!keys.length){alert("Select at least one collection.");return}
-   try{await api.switchFolder(keys);$("sets").close();$("folder").value=active;$("folder").onchange()}catch(e){alert(e.message)}
- };
+ $("title").title=api.title;
+ $("folder").onclick=()=>pickFolders(false);
+ $("combine").onclick=()=>pickFolders(true);
  function coverage(){
    $("coverage").textContent=!api.folder?"Entire library":db.deep?"Including subcollections":"Selected folders only";
  }
  coverage();
- $("folder").onchange=()=>{
-   const changed=$("folder").value!==active;
-   $("switch").disabled=!changed;
-   $("scan").disabled=changed;
-   $("coverage").textContent=changed?"Open folder to switch workspaces":"";
-   if(!changed)coverage();
- };
- $("folder").onchange();
- $("switch").onclick=async()=>{
-   try{await api.switchFolder($("folder").value);$("folder").value=active;$("folder").onchange()}
-   catch(e){fail(e)}
- };
  status(db.summary||"Choose your topics in Scan settings, then scan this collection or library.");
  $("scan").onclick=()=>scan().catch(fail);
  $("query").oninput=$("filter").onchange=()=>{limit=60;render(!dirty)};
@@ -278,7 +294,7 @@ function detail(r){
  if(!r.name)name.focus();
 }
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
-init().catch(e=>{fail(e);for(let id of ["scan","config","new","export","observations"])$(id).disabled=true});
+activateWorkspace(api).catch(e=>{fail(e);for(let id of ["scan","config","new","export","observations"])$(id).disabled=true});
 
 
 

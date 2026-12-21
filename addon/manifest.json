@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "PaperSearch Knowledge Base",
   "author": "PaperSearch",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Build a local, editable evidence gallery for a Zotero collection or library.",
   "applications": {
     "zotero": {

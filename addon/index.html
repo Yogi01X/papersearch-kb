@@ -4,11 +4,13 @@
 <body>
 <header><div><small>PAPERSEARCH &nbsp; / &nbsp; KNOWLEDGE BASE</small><h1 id="title">Opening workspace…</h1></div>
 <button id="observations">Observations</button><button id="config">Scan settings</button><button id="export">Export JSON</button><button id="scan" class="primary">Scan now</button></header>
-<div id="scope"><label for="folder">Scan folder</label><select id="folder"></select>
-<button id="switch">Open folder</button><button id="combine">Combine folders</button><span id="coverage"></span></div>
-<dialog id="sets"><h2>Choose collections</h2><p>Each selection opens its own workspace. Shared papers count once.</p>
-<input type="search" id="findFolder" placeholder="Filter collections" aria-label="Filter collections">
-<div id="choices"></div><footer><button id="dismiss">Cancel</button><button id="openSet" class="primary">Open selection</button></footer></dialog>
+<div id="scope"><button id="folder" aria-haspopup="dialog">Choose folder</button>
+<button id="combine" aria-haspopup="dialog">Combine folders</button><span id="coverage"></span></div>
+<dialog id="sets" aria-labelledby="pickerTitle"><h2 id="pickerTitle"></h2>
+<p id="pickerHelp"></p>
+<input type="search" id="findFolder" placeholder="Search Zotero collections" aria-label="Search Zotero collections">
+<div id="choices"></div><div id="pickerInfo" role="status"></div>
+<footer><button id="clearFolders">Clear selection</button><button id="dismiss">Cancel</button><button id="openSet" class="primary">Use selection</button></footer></dialog>
 <div id="status" role="status"></div>
 <main><section>
 <nav><input id="query" type="search" placeholder="Search records, papers and evidence…">
