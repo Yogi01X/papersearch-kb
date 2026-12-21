@@ -1,0 +1,19 @@
+{
+  "addons": {
+    "knowledge@papersearch.local": {
+      "updates": [
+        {
+          "version": "0.4.1",
+          "update_link": "https://raw.githubusercontent.com/Yogi01X/papersearch-kb/main/dist/PaperSearch-KB-0.4.1.xpi",
+          "update_hash": "sha256:9d6bfc5ad58983eae55c2a549a56535d84c8569117b0f1dc943f9fd2be3cbb33",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "10.0",
+              "strict_max_version": "10.99.99"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

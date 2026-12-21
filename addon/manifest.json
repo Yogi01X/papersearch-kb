@@ -1,17 +1,15 @@
 {
   "manifest_version": 2,
   "name": "PaperSearch Knowledge Base",
-  "author":"PaperSearch", "version": "0.4.0",
+  "author": "PaperSearch",
+  "version": "0.4.1",
   "description": "Build a local, editable evidence gallery for a Zotero collection or library.",
   "applications": {
     "zotero": {
       "id": "knowledge@papersearch.local",
-      "update_url":"https://papersearch.invalid/updates.json", "strict_min_version": "10.0",
+      "update_url": "https://raw.githubusercontent.com/Yogi01X/papersearch-kb/main/updates.json",
+      "strict_min_version": "10.0",
       "strict_max_version": "10.99.99"
     }
   }
 }
-
-
-
-

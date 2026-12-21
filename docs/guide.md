@@ -1,6 +1,6 @@
-# PaperSearch Knowledge Base 0.4.0
+# PaperSearch Knowledge Base 0.4.1
 
-Install PaperSearch-KB-0.4.0.xpi from Zotero Desktop 10 using Tools → Plugins → gear → Install Plugin From File. Install over an earlier version, then rescan each workspace you use. The workspace file format is unchanged. Back up the papersearch-kb folder in your Zotero data directory before upgrading.
+Install PaperSearch-KB-0.4.1.xpi from Zotero Desktop 10 using Tools → Plugins → gear → Install Plugin From File. Install over an earlier version, then rescan each workspace you use. The workspace file format is unchanged. Back up the papersearch-kb folder in your Zotero data directory before upgrading.
 
 ## Review experimental observations
 
@@ -44,5 +44,9 @@ The catalogue includes 29 examples from Paper Workbench candidate SMILES, some p
 
 ## Build and provenance
 
-Run node --test tests.cjs and ./build.ps1 from this folder in PowerShell 7. The XPI includes only addon/. No server, npm packages, Python or network service is required by the installed extension. For optional catalogue regeneration, run references.py in the original PaperSearch checkout with RDKit and the sibling paper-workbench/data/curation/structures.json. Run node curate.cjs in the same checkout to rebuild the DOI snapshot from the DPP literature and condition-pairing files. The generated catalogue, condition snapshot and drawings are included. Paper Workbench material is covered by addon/art/LICENSE. The plugin uses a reserved .invalid update address and requires manual upgrades.
+Run node --test tests.cjs and ./build.ps1 from this folder in PowerShell 7. The XPI includes only addon/. No server, npm packages, Python or network service is required by the installed extension. For optional catalogue regeneration, run references.py in the original PaperSearch checkout with RDKit and the sibling paper-workbench/data/curation/structures.json. Run node curate.cjs in the same checkout to rebuild the DOI snapshot from the DPP literature and condition-pairing files. The generated catalogue, condition snapshot and drawings are included. Paper Workbench material is covered by addon/art/LICENSE. Zotero checks the GitHub-hosted update feed according to your plugin preferences. The feed contains a version, compatible Zotero versions, a versioned XPI URL and a SHA-256 digest. No papers, annotations or extracted measurements are included in the request.
+
+## Publishing updates
+
+Keep the plugin ID and feed URL unchanged. Bump the stable version in addon/manifest.json and refresh the README links and release notes. Run the tests and build, then copy the new XPI into dist without replacing older versions. Run node update-feed.cjs --write and ./verify-release.ps1. Commit the manifest, versioned installer, updates.json and docs together. A push to main runs the tests and publishes a GitHub release for a new version. Users on v0.4.0 and earlier must upgrade manually once.
 
