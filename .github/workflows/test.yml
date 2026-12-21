@@ -44,3 +44,28 @@ jobs:
             exit 0
           fi
           gh release create "$tag" "dist/PaperSearch-KB-$version.xpi" --target "$GITHUB_SHA" --title "PaperSearch KB $tag for Zotero 10" --notes-file RELEASE.md
+  verify-downloads:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public update feed, installer and release asset
+        run: |
+          set -euo pipefail
+          version=$(jq -r '.version' addon/manifest.json)
+          name="PaperSearch-KB-$version.xpi"
+          feed=$(jq -r '.applications.zotero.update_url' addon/manifest.json)
+          url=$(jq -r '.addons["knowledge@papersearch.local"].updates[0].update_link' updates.json)
+          for attempt in 1 2 3 4 5; do
+            curl -fsSL --max-time 25 "$feed" -o "$RUNNER_TEMP/feed.json" && cmp -s updates.json "$RUNNER_TEMP/feed.json" && break
+            sleep 15
+          done
+          cmp updates.json "$RUNNER_TEMP/feed.json"
+          curl -fsSL --retry 3 --retry-all-errors "$url" -o "$RUNNER_TEMP/installer.xpi"
+          cmp "dist/$name" "$RUNNER_TEMP/installer.xpi"
+          curl -fsSL --retry 3 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$name" -o "$RUNNER_TEMP/release.xpi"
+          cmp "dist/$name" "$RUNNER_TEMP/release.xpi"
