@@ -1,0 +1,29 @@
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui;color:#193439;background:#f5f7f6;height:100vh;display:flex;flex-direction:column}header,nav,footer{display:flex;align-items:center;gap:9px}header{padding:17px 24px;background:#12383b;color:white}header div{flex:1}header small{color:#9ce2ca;letter-spacing:2px;font-weight:700;font-size:10px}h1,h2{margin:3px 0;font-weight:600;font-size:21px}button,select,input,textarea{font:inherit;color:inherit;border:1px solid #cad8d6;background:white;border-radius:7px;padding:8px 11px;min-width:0}button{color:#174e49;font-weight:550;cursor:pointer}button:hover{background:#e1f4ed}button:disabled{opacity:.55}button.primary{background:#147362;color:white;border-color:transparent}header .primary{background:#a2f0cf;color:#163b36}button.primary:hover{filter:brightness(.92)}#status{background:#e1f0eb;color:#255e53;padding:9px 24px;font-size:13px}main{display:grid;grid-template-columns:minmax(380px,1fr) minmax(320px,34%);min-height:0;flex:1}section,aside{overflow:auto;padding:22px}aside{background:#fff;border-left:1px solid #d6dfdd}#query{flex:1}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:13px}.card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:14px;overflow-wrap:anywhere;border-radius:12px}.card.active{border-color:#147362;box-shadow:0 0 0 1px #147362}.card strong{font-size:16px;margin:10px 0 4px}.art{height:132px;display:grid;place-items:center;background:#f2f6f4;border-radius:7px;color:#52766f;font-size:25px;font-weight:400}.art img{width:100%;height:132px;object-fit:contain;background:white}small,#count,p{color:#58716f;font-size:13px;font-weight:400}#count{margin:15px 0}label{display:block;margin:13px 0 4px;font-size:13px;font-weight:550}aside input:not([type=checkbox]),textarea,aside select{width:100%}textarea{resize:vertical}aside .art{height:185px}aside img{height:185px!important}footer{justify-content:flex-end;margin-top:15px}dialog{width:510px;color:inherit;border:0;border-radius:15px;padding:24px}dialog::backdrop{background:#0e282b70}article{border-top:1px solid #d7e2df;padding:13px 0;overflow-wrap:anywhere}article button{padding:4px 7px;margin:5px 5px 0 0;font-size:12px}article p{margin:5px 0}h3{margin:22px 0 10px}summary{cursor:pointer;margin:12px 0}.empty{grid-column:1/-1;padding:30px;background:white;border-radius:10px}#status:empty{display:none}
+article small{display:block;overflow-wrap:anywhere;margin:6px 0} article select,details select{max-width:100%}
+#scope{display:flex;align-items:center;gap:10px;background:white;padding:10px 24px}
+#scope label{margin:0}#folder{flex:1;max-width:610px}#coverage{color:#536968;font-size:13px}
+.neighbours{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));margin:12px 0}
+.neighbours .card{padding:9px;background:#fff;border-color:#c4dcd6}
+.neighbours .card:hover{border-color:#147362}
+.neighbours .art,.neighbours img{height:94px}
+.neighbours strong{font-size:14px}.neighbours small{font-size:12px}
+code,.candidate{overflow-wrap:anywhere;white-space:normal;display:block;background:#edf6f3;padding:6px;margin:5px 0;border-radius:5px;font-size:12px}
+.chip{font-size:12px;padding:5px 8px;margin:4px 4px 0 0}
+#related details[open]{background:white;padding:10px;border-radius:9px}
+header div{min-width:0}h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:830px){header,#scope,nav{flex-wrap:wrap}main{grid-template-columns:1fr 1fr}section,aside{padding:12px}}
+#choices{max-height:48vh;overflow:auto;padding:5px 0}
+#choices label{margin:0;padding:8px;border-bottom:1px solid #edf2ef}
+#choices label[hidden]{display:none}#findFolder{width:100%}
+.ambiguous{background:#fff3db;color:#7a4800;padding:8px;border-radius:5px}
+#scope{flex-wrap:wrap}#folder{min-width:160px}
+#ledger{width:min(1080px,94vw);max-height:92vh;padding:22px}
+.ledgerTitle{display:flex;align-items:center;justify-content:space-between}
+#obsQuery{flex:1}#obsCount{padding:12px 0;color:#176650;overflow-wrap:anywhere}
+#obsBody{display:grid;grid-template-columns:36% 1fr;gap:18px;height:60vh}
+#obsDetail,#obsRows{overflow:auto;padding:4px 10px 12px 2px;overflow-wrap:anywhere}
+.obsCard{display:grid;width:100%;text-align:left;gap:4px;margin-bottom:6px;padding:12px}
+.obsCard.chosen{background:#e9f6f0;border-color:#18775b}
+#obsDetail input,#obsDetail select{width:100%}#obsDetail textarea{min-height:68px}
+#obsDetail button{margin:6px 5px 0 0}.quote{border-left:3px solid #4c977e;padding:8px 14px;background:#f5faf8}
+#related>.art{margin:8px 0}

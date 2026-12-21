@@ -1,0 +1,8 @@
+local/
+*.xpi
+*.zip
+*.sqlite*
+*.bak
+*.csv
+.env
+__pycache__/

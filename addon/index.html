@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>PaperSearch · Knowledge Base</title>
+<link rel="stylesheet" href="style.css"><script defer src="catalog.js"></script><script defer src="core.js"></script><script defer src="research.js"></script><script defer src="curated.js"></script><script defer src="observations.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div><small>PAPERSEARCH &nbsp; / &nbsp; KNOWLEDGE BASE</small><h1 id="title">Opening workspace…</h1></div>
+<button id="observations">Observations</button><button id="config">Scan settings</button><button id="export">Export JSON</button><button id="scan" class="primary">Scan now</button></header>
+<div id="scope"><label for="folder">Scan folder</label><select id="folder"></select>
+<button id="switch">Open folder</button><button id="combine">Combine folders</button><span id="coverage"></span></div>
+<dialog id="sets"><h2>Choose collections</h2><p>Each selection opens its own workspace. Shared papers count once.</p>
+<input type="search" id="findFolder" placeholder="Filter collections" aria-label="Filter collections">
+<div id="choices"></div><footer><button id="dismiss">Cancel</button><button id="openSet" class="primary">Open selection</button></footer></dialog>
+<div id="status" role="status"></div>
+<main><section>
+<nav><input id="query" type="search" placeholder="Search records, papers and evidence…">
+<select id="filter"><option>All records</option><option>With images</option><option>Structure strings</option><option>Measurements</option><option>PDF figures</option><option>Needs review</option><option>Reviewed</option><option>Archived</option></select>
+<button id="new">+ New</button></nav>
+<div id="related"></div><div id="count"></div><div id="grid"></div></section><aside id="details"></aside></main>
+<dialog id="settings"><h2>What should PaperSearch find?</h2>
+<p>One topic per line. Separate alternative names with a vertical bar. Matches are literal and case-insensitive. Keep the first name stable to retain edits.</p>
+<textarea id="terms" rows="13" spellcheck="false"></textarea>
+<label><input id="full" type="checkbox"> Read PDF text when available</label>
+<label><input id="deep" type="checkbox"> Include subcollections</label>
+<label><input id="expand" type="checkbox"> Include reference materials and common aliases</label>
+<label><input id="force" type="checkbox"> Rebuild evidence on the next scan</label>
+<p>Reference drawings are candidates. Confirm the repeat unit and side chains in the original paper.</p>
+<p>Titles, abstracts, tags and PDF annotations are always included. Scans stay on this computer.</p>
+<footer><button id="cancel">Cancel</button><button class="primary" id="apply">Save settings</button></footer></dialog>
+<dialog id="ledger">
+<div class="ledgerTitle"><h2>Observations</h2><button id="closeLedger">Close</button></div>
+<p>Workbench values match a paper DOI. Text candidates need source checks. Values from different conditions or separate optima must stay separate.</p>
+<nav><input id="obsQuery" type="search" placeholder="Material, DOI, processing, value…" aria-label="Search observations">
+<select id="obsOrigin" aria-label="Source"><option>All sources</option><option>Paper Workbench</option><option>Text candidate</option></select>
+<select id="obsState" aria-label="Review status"><option>All statuses</option><option>Pending</option><option>Accepted</option><option>Rejected</option></select>
+<button id="obsCsv">Export filtered CSV</button></nav>
+<div id="obsCount" role="status"></div>
+<div id="obsBody"><div id="obsRows"></div><div id="obsDetail"></div></div>
+</dialog></body></html>

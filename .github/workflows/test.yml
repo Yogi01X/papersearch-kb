@@ -1,0 +1,22 @@
+name: Tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests.cjs
+      - name: Build and inspect XPI
+        shell: pwsh
+        run: |
+          ./build.ps1
+          $file = Get-Item PaperSearch-KB-*.xpi
+          $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+          try {
+            if (!$zip.GetEntry("manifest.json") -or !$zip.GetEntry("bootstrap.js")) { throw "Missing plugin entry point" }
+          } finally { $zip.Dispose() }
