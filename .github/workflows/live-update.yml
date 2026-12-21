@@ -1,0 +1,34 @@
+name: Live Zotero update
+on:
+  push:
+    branches: [test/zotero-update-0.4.1]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download Zotero 10 from zotero.org
+        run: |
+          curl -fLsS --retry 2 --max-time 90 'https://www.zotero.org/download/client/dl?channel=release&platform=linux-x86_64&version=10.0.11' -o /tmp/zotero.tar.bz2
+          tar -xf /tmp/zotero.tar.bz2 -C /tmp
+          test -x /tmp/Zotero_linux-x86_64/zotero
+      - name: Check production updates in an isolated Zotero profile
+        run: |
+          mkdir -p /tmp/kb-profile/extensions /tmp/kb-data
+          python3 tests/setup.py
+          xvfb-run -a /tmp/Zotero_linux-x86_64/zotero -no-remote -profile /tmp/kb-profile > /tmp/client.log 2>&1 &
+          pid=$!
+          trap 'kill $pid || true' EXIT
+          for attempt in {1..100}; do
+            if grep -q '^PASS' /tmp/kb-data/test.log 2>/dev/null; then cat /tmp/kb-data/test.log; exit 0; fi
+            if grep -q '^FAIL' /tmp/kb-data/test.log 2>/dev/null || ! kill -0 "$pid"; then break; fi
+            sleep 1
+          done
+          cat /tmp/kb-data/test.log || true
+          tail -30 /tmp/client.log
+          exit 1
