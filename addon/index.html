@@ -2,24 +2,25 @@
 <html lang="en"><head><meta charset="utf-8"><title>PaperSearch · Knowledge Base</title>
 <link rel="stylesheet" href="style.css"><script defer src="catalog.js"></script><script defer src="core.js"></script><script defer src="research.js"></script><script defer src="curated.js"></script><script defer src="observations.js"></script><script defer src="app.js"></script></head>
 <body>
+<div id="detached" hidden><strong id="detachedTitle"></strong><p>This workspace is open separately. Close its window to return here.</p><button id="focusPanel" class="primary">Show window</button></div>
 <header><div><small>PAPERSEARCH &nbsp; / &nbsp; KNOWLEDGE BASE</small><h1 id="title">Opening workspace…</h1></div>
-<button id="observations">Observations</button><button id="config">Scan settings</button><button id="export">Export JSON</button><button id="scan" class="primary">Scan now</button></header>
+<button id="dock" hidden>Return to sidebar</button><button id="popout" hidden title="Open this workspace in a separate window">Pop out &#8599;</button><button id="observations">Observations</button><button id="config">Scan settings</button><button id="export">Export JSON</button><button id="scan" class="primary">Scan now</button></header>
 <div id="scope"><button id="folder" aria-haspopup="dialog">Choose folder</button>
 <button id="combine" aria-haspopup="dialog">Combine folders</button><span id="coverage"></span></div>
 <dialog id="sets" aria-labelledby="pickerTitle"><h2 id="pickerTitle"></h2>
 <p id="pickerHelp"></p>
 <input type="search" id="findFolder" placeholder="Search Zotero collections" aria-label="Search Zotero collections">
-<div id="choices"></div><div id="pickerInfo" role="status"></div>
+<button hidden id="follow" title="Switch to the collection selected in Zotero">Use current collection</button><div id="choices"></div><div id="pickerInfo" role="status"></div>
 <footer><button id="clearFolders">Clear selection</button><button id="dismiss">Cancel</button><button id="openSet" class="primary">Use selection</button></footer></dialog>
 <div id="status" role="status"></div>
-<main><section>
-<nav><input id="query" type="search" placeholder="Search records, papers and evidence…">
-<select id="filter"><option>All records</option><option>With images</option><option>Structure strings</option><option>Measurements</option><option>PDF figures</option><option>Needs review</option><option>Reviewed</option><option>Archived</option></select>
+<main><section id="results">
+<nav><input id="query" aria-label="Search records" type="search" placeholder="Search records, papers and evidence…">
+<select id="filter" aria-label="Filter records"><option>All records</option><option>With images</option><option>Structure strings</option><option>Measurements</option><option>PDF figures</option><option>Needs review</option><option>Reviewed</option><option>Archived</option></select>
 <button id="new">+ New</button></nav>
-<div id="related"></div><div id="count"></div><div id="grid"></div></section><aside id="details"></aside></main>
-<dialog id="settings"><h2>What should PaperSearch find?</h2>
+<div id="related"></div><div id="count"></div><div id="grid"></div></section><aside id="record"><div id="recordNav"><button id="back">&larr; Results</button><button id="recordPop" hidden>Pop out &#8599;</button></div><div id="details"></div></aside></main>
+<dialog id="settings" aria-label="Scan settings"><h2>What should PaperSearch find?</h2>
 <p>One topic per line. Separate alternative names with a vertical bar. Matches are literal and case-insensitive. Keep the first name stable to retain edits.</p>
-<textarea id="terms" rows="13" spellcheck="false"></textarea>
+<textarea id="terms" aria-label="Search topics" rows="13" spellcheck="false"></textarea>
 <label><input id="full" type="checkbox"> Read PDF text when available</label>
 <label><input id="deep" type="checkbox"> Include subcollections</label>
 <label><input id="expand" type="checkbox"> Include reference materials and common aliases</label>
@@ -27,7 +28,7 @@
 <p>Reference drawings are candidates. Confirm the repeat unit and side chains in the original paper.</p>
 <p>Titles, abstracts, tags and PDF annotations are always included. Scans stay on this computer.</p>
 <footer><button id="cancel">Cancel</button><button class="primary" id="apply">Save settings</button></footer></dialog>
-<dialog id="ledger">
+<dialog id="ledger" aria-label="Observations">
 <div class="ledgerTitle"><h2>Observations</h2><button id="closeLedger">Close</button></div>
 <p>Workbench values match a paper DOI. Text candidates need source checks. Values from different conditions or separate optima must stay separate.</p>
 <nav><input id="obsQuery" type="search" placeholder="Material, DOI, processing, value…" aria-label="Search observations">
@@ -35,5 +36,10 @@
 <select id="obsState" aria-label="Review status"><option>All statuses</option><option>Pending</option><option>Accepted</option><option>Rejected</option></select>
 <button id="obsCsv">Export filtered CSV</button></nav>
 <div id="obsCount" role="status"></div>
-<div id="obsBody"><div id="obsRows"></div><div id="obsDetail"></div></div>
+<div id="obsBody"><div id="obsRows"></div><div id="reviewPane"><button id="obsBack">&larr; Observations</button><div id="obsDetail"></div></div></div>
+</dialog>
+<dialog id="choicePanel" aria-labelledby="choiceHeading">
+ <div class="choiceTop"><h2 id="choiceHeading"></h2><button id="choiceClose">Cancel</button></div>
+ <input type="search" id="choiceSearch" placeholder="Find an option" aria-label="Find an option" hidden>
+ <div id="choiceList"></div>
 </dialog></body></html>

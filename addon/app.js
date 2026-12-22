@@ -1,6 +1,108 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let api=window.arguments[0];
+let api=window.arguments?.[0];
+// Zotero's embedded view can focus a native select without displaying its popup.
+// Keep option values and change handlers, but render the choices inside this document.
+function choiceControl(select,title){
+ const trigger=document.createElement("button"),caption=el("span",trigger);
+ trigger.type="button";trigger.className="choiceButton";
+ if(select.id)trigger.id=select.id+"Button";
+ trigger.setAttribute("aria-haspopup","dialog");
+ trigger.setAttribute("aria-controls","choicePanel");
+ trigger.setAttribute("aria-expanded","false");
+ const label=select.labels?.[0];
+ if(label&&trigger.id)label.htmlFor=trigger.id;
+ select.hidden=true;select.after(trigger);
+ function sync(){
+   caption.textContent=select.selectedOptions[0]?.textContent||title;
+   trigger.setAttribute("aria-label",title+", "+caption.textContent);
+   trigger.title=caption.textContent;
+ }
+ select.syncChoice=sync;sync();
+ trigger.onclick=()=>{
+   const panel=$("choicePanel"),list=$("choiceList"),search=$("choiceSearch");
+   $("choiceHeading").textContent=title;
+   search.hidden=select.options.length<12;search.value="";
+   function draw(){
+     const q=search.value.trim().toLowerCase();
+     list.replaceChildren();
+     for(const opt of select.options){
+       if(opt.hidden||!opt.textContent.toLowerCase().includes(q))continue;
+       const row=el("button",list,opt.textContent);
+       row.type="button";row.disabled=opt.disabled;
+       row.setAttribute("aria-pressed",String(opt.selected));
+       row.onclick=()=>{
+         panel.close();
+         if(select.selectedIndex===opt.index)return;
+         select.selectedIndex=opt.index;
+         select.dispatchEvent(new Event("input",{bubbles:true}));
+         select.dispatchEvent(new Event("change",{bubbles:true}));
+         sync();
+         if(trigger.id&&!trigger.isConnected)$(trigger.id)?.focus();
+       };
+     }
+     if(!list.children.length)el("p",list,"No matching options.");
+     list.scrollTop=0;
+   }
+   search.oninput=draw;
+   panel.onkeydown=e=>{
+     if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+     if(e.target===search&&e.key!=="ArrowDown")return;
+     const rows=Array.from(list.querySelectorAll("button:enabled"));
+     if(!rows.length)return;
+     e.preventDefault();
+     const index=rows.indexOf(document.activeElement);
+     const pos=e.key==="Home"?0:e.key==="End"?rows.length-1:
+       (index+(e.key==="ArrowDown"?1:-1)+rows.length)%rows.length;
+     rows[pos].focus();
+   };
+   $("choiceClose").onclick=()=>panel.close();
+   panel.onclick=e=>{if(e.target===panel){
+     const r=panel.getBoundingClientRect();
+     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
+   }};
+   panel.onclose=()=>{trigger.setAttribute("aria-expanded","false");panel.onclose=panel.onclick=panel.onkeydown=search.oninput=null};
+   draw();trigger.setAttribute("aria-expanded","true");panel.showModal();
+   if(!search.hidden)search.focus();
+   else (list.querySelector('[aria-pressed="true"]')||list.querySelector("button")||$("choiceClose")).focus();
+ };
+}
+for(const id of ["filter","obsOrigin","obsState"]){
+ const field=$(id);choiceControl(field,field.getAttribute("aria-label"));
+}
+
+function workspaceView(){
+ return {query:$("query").value,filter:$("filter").value,selected,ranking};
+}
+async function preparePopout(){
+ if(scanning||dirty||document.querySelector("dialog[open]"))return false;
+ await pending;
+ return !dirty&&!scanning;
+}
+function setDetached(locked,bridge){
+ document.body.classList.toggle("detached",locked);
+ $("detached").hidden=!locked;
+ if(locked){
+   $("detachedTitle").textContent=bridge.title;
+   $("focusPanel").onclick=bridge.focusPanel;
+ }
+}
+function showRecord(){
+ document.body.classList.add("showRecord");
+ $("record").scrollTop=0;
+ if($("back").offsetWidth)$("back").focus();
+}
+function backToResults(){
+ document.body.classList.remove("showRecord");
+ ($("grid").querySelector(".active")||$("query")).focus();
+}
+$("back").onclick=()=>{if(discard()){render();backToResults()}};
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&!document.querySelector("dialog[open]")&&$("back").offsetWidth){
+   event.preventDefault();$("back").click();
+ }
+});
+
 let db, selected, scanning=false, stop=false, pending=Promise.resolve(), dirty=false, limit=60;
 function status(t){$("status").textContent=t}
 function fail(e){status("Error · "+e.message);console.error(e)}
@@ -20,8 +122,19 @@ async function activateWorkspace(next){
  await pending;
  const data=await next.read()||fresh();
  if(data.version!==1||typeof data.terms!=="string")throw Error("Unsupported database version");
- api=next;db=data;selected=undefined;dirty=false;limit=60;
- $("query").value="";$("filter").selectedIndex=0;
+ api=next;db=data;selected=next.view?.selected;dirty=false;limit=60;
+ document.body.classList.remove("showRecord");
+ $("recordPop").hidden=$("popout").hidden=$("follow").hidden=!api.docked;
+ $("dock").hidden=api.docked||!api.canDock();
+ $("dock").onclick=()=>{if(!scanning)window.close()};
+ $("recordPop").onclick=$("popout").onclick=async()=>{
+   try{if(dirty){status("Save your record before popping out.");return}
+     await api.popout(workspaceView())
+   }catch(e){fail(e)}
+ };
+
+ $("query").value=next.view?.query||"";$("filter").value=next.view?.filter||"All records";
+ ranking=next.view?.ranking||"scores";
  $("scan").textContent=db.summary?"Rescan":"Scan now";
  await init();
 }
@@ -50,20 +163,25 @@ function pickFolders(multiple){
    $("pickerInfo").textContent=(visible.length?visible.length+" shown":"No matching collections")+" / "+
      (multiple?picked.length+" selected"+(hidden?" ("+hidden+" hidden by filter)":""):picked[0]?.title||"Select a folder");
  }
+ $("follow").hidden=multiple||!api.docked;
  $("clearFolders").hidden=!multiple;
  $("clearFolders").onclick=()=>{for(const r of rows)r.input.checked=false;refresh()};
  search.oninput=list.onchange=refresh;
  dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ $("follow").onclick=()=>applySelection(()=>api.follow());
  $("dismiss").onclick=()=>{if(!busy)dialog.close()};
  apply.onclick=async()=>{
    if(busy||apply.disabled)return;
    const keys=chosen().map(r=>r.input.value).sort();
    if(JSON.stringify(keys)===JSON.stringify(Array.from(api.keys).sort())){dialog.close();return}
-   if(!discard())return;
-   busy=true;refresh();list.inert=true;search.disabled=$("dismiss").disabled=true;
-   try{await api.switchFolder(keys);dialog.close()}
+   await applySelection(()=>api.switchFolder(keys));
+ };
+ async function applySelection(run){
+   if(busy||!discard())return;
+   busy=true;refresh();list.inert=true;search.disabled=$("follow").disabled=$("dismiss").disabled=true;
+   try{await run();dialog.close()}
    catch(e){busy=false;refresh();$("pickerInfo").textContent=e.message}
-   finally{list.inert=false;search.disabled=$("dismiss").disabled=false}
+   finally{busy=false;list.inert=false;search.disabled=$("follow").disabled=$("dismiss").disabled=false}
  };
  refresh();dialog.showModal();search.focus();list.scrollTop=0;
 }
@@ -81,7 +199,7 @@ async function init(){
  status(db.summary||"Choose your topics in Scan settings, then scan this collection or library.");
  $("scan").onclick=()=>scan().catch(fail);
  $("query").oninput=$("filter").onchange=()=>{limit=60;render(!dirty)};
- $("new").onclick=()=>{if(!discard())return;selected="manual:"+Date.now();detail({id:selected,sources:[],name:""})};
+ $("new").onclick=()=>{if(!discard())return;selected="manual:"+Date.now();detail({id:selected,sources:[],name:""});showRecord();$("details").querySelector("input")?.focus()};
  $("config").onclick=()=>{
    $("force").checked=!!db.force;
    $("terms").value=db.terms;$("deep").checked=db.deep;$("full").checked=db.full;
@@ -108,7 +226,7 @@ async function scan(){
  let input=db.expand===false?db.terms:expandedTerms(db.terms);
  let terms=dictionary(input),hits={},papers=[],readable=0,failed=0,missing=0,reused=0,warning=false,last=0;
  scanning=true;stop=false;$("scan").textContent="Stop";
- for(let id of ["observations","config","new","details","grid","related","scope","query","filter"])$(id).inert=true;
+ for(let id of ["dock","popout","observations","config","new","details","grid","related","scope","query","filterButton"])$(id).inert=true;
  try{
    status("Reading item list…");
    let list=await api.list(db.deep);
@@ -142,7 +260,7 @@ async function scan(){
    await pending.catch(()=>{});await api.write(JSON.stringify(next));db=next;status(summary);render();
  }finally{
    scanning=false;$("scan").textContent="Rescan";
-   for(let id of ["observations","config","new","details","grid","related","scope","query","filter"])$(id).inert=false;
+   for(let id of ["dock","popout","observations","config","new","details","grid","related","scope","query","filterButton"])$(id).inert=false;
  }
 }
 function imageKey(r){return r.cover||r.sources?.find(s=>s.kind==="Image")?.ann}
@@ -154,6 +272,7 @@ function picture(parent,r){
  else im.src="art/"+r.art+".svg";
 }
 function render(refresh=true){
+ $("filter").syncChoice();
  let all=records(db);
  for(let r of all)if(!r.art&&!r.noArt)r.art=referenceFor(r)?.art;
  let q=norm($("query").value),f=$("filter").value;
@@ -174,7 +293,7 @@ function render(refresh=true){
  }
  if(refresh&&!rows.some(r=>r.id===selected))selected=rows[0]?.id;
  for(let r of rows.slice(0,limit)){
-   let card=button(grid,"",()=>{if(discard()){selected=r.id;render()}},"card"+(selected===r.id?" active":""));
+   let card=button(grid,"",()=>{if(discard()){selected=r.id;render();showRecord()}},"card"+(selected===r.id?" active":""));
    picture(card,r);el("strong",card,r.name);
    el("small",card,r.count+(r.count===1?" paper":" papers")+" · "+(r.reviewed?"Reviewed":"Candidate"));
    if(imageKey(r)||r.art&&!r.noArt)el("small",card,imageKey(r)?"PDF annotation":"Reference drawing");
@@ -185,7 +304,7 @@ function render(refresh=true){
 
 function detail(r){
  dirty=false;
- let box=$("details");box.replaceChildren();box.scrollTop=0;
+ let box=$("details");box.replaceChildren();$("record").scrollTop=0;
  if(!r){el("h2",box,"Record details");el("p",box,"Select a card to review the evidence, add notes or link a paper.");return}
  if(imageKey(r)||r.art&&!r.noArt){
    picture(box,r);el("small",box,imageKey(r)?"Zotero image annotation":"PaperSearch reference only · check side chains and identity against the paper.");
@@ -218,10 +337,12 @@ function detail(r){
    pdf.replaceChildren();
    option(pdf,"Paper only","");
    for(let choice of pdfChoices(db.papers[sel.value]))option(pdf,choice.label,choice.key);
+   pdf.syncChoice?.();
  };
  sel.onchange();
+ choiceControl(sel,"Choose paper");choiceControl(pdf,"Choose PDF");
  button(area,"Add link",()=>{
-   let p=db.papers[sel.value];if(!p)return;
+   let p=db.papers[sel.value];if(!p){sel.focus();throw Error("Choose a scanned paper to link.")}
    if(page.value&&(!pdf.value||!Number.isInteger(+page.value)||+page.value<1))throw Error("Select a PDF and a positive page number.");
    links.push({key:p.key,title:p.title,pdf:pdf.value||undefined,page:+page.value||undefined,kind:"Manual"});dirty=true;drawLinks();
  });
@@ -229,7 +350,7 @@ function detail(r){
  for(let hit of Object.values(db.hits))if(hit.id.startsWith("image:")){
    let s=hit.sources[0];option(images,hit.name+" · "+s.title+" · p. "+(s.page||"?"),s.ann);
  }
- images.value=cover||"";
+ images.value=cover||"";choiceControl(images,"Choose image");
  images.onchange=()=>{
    dirty=true;cover=images.value;
    let s=db.hits["image:"+cover]?.sources[0];
@@ -245,9 +366,9 @@ function detail(r){
  }
  drawLinks();
  let foot=el("footer",box);
- button(foot,"Cancel",()=>render());
+ button(foot,"Cancel",()=>{render();backToResults()});
  button(foot,"Save record",async()=>{
-   if(!name.value.trim())throw Error("Enter a record name.");
+   if(!name.value.trim()){name.focus();throw Error("Enter a record name.")}
    let edit={name:name.value.trim(),notes:notes.value,links,cover};
    for(let [id,n] of Object.entries(flags))edit[id]=n.checked;
    db.edits[r.id]=edit;await save();dirty=false;
@@ -283,6 +404,7 @@ function detail(r){
        picker.setAttribute("aria-label","Choose attachment");
        option(picker,"Choose a PDF","");
        for(let {key,label} of choices)option(picker,label,key);
+       choiceControl(picker,"Choose attachment");
        let open=button(a,"Open PDF",()=>api.open({...s,pdf:picker.value}));
        open.disabled=true;
        picker.onchange=()=>{open.disabled=!picker.value};
@@ -293,15 +415,16 @@ function detail(r){
  more();
  if(!r.name)name.focus();
 }
-window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
-activateWorkspace(api).catch(e=>{fail(e);for(let id of ["scan","config","new","export","observations"])$(id).disabled=true});
+window.addEventListener("beforeunload",e=>{if(dirty||scanning||document.querySelector("#ledger[data-modified]")){e.preventDefault();e.returnValue=""}});
+if(window===window.top)window.addEventListener("unload",()=>api?.closed(workspaceView()),{once:true});
+if(window===window.top&&api)activateWorkspace(api).catch(e=>{fail(e);for(let id of ["scan","config","new","export","observations"])$(id).disabled=true});
 
 
 
 function lookup(name,id){
  if(!discard())return;
  $("filter").value="All records";$("query").value=name;
- selected=id;limit=60;render();$("query").closest("section").scrollTop=0;
+ selected=id;limit=60;render();document.body.classList.remove("showRecord");$("query").closest("section").scrollTop=0;
 }
 function showRef(parent,ref){
  picture(parent,ref);
@@ -324,7 +447,7 @@ function renderRelated(q,all,filter){
    el("option",pick,"Full structure").value="scores";
    el("option",pick,"Ring-centred").value="ringScores";
    if(ref.coreScores)el("option",pick,"Alkyl chains removed").value="coreScores";
-   pick.value=mode;pick.onchange=()=>{ranking=pick.value;renderRelated(q,all,filter)};
+   pick.value=mode;choiceControl(pick,"Fingerprint mode");pick.onchange=()=>{ranking=pick.value;renderRelated(q,all,filter)};
    if(mode==="coreScores"){
      el("p",area,"Comparing the remaining repeat units after removing saturated alkyl branches attached to rings. Removed carbon counts for "+ref.name+" · "+ref.chains.join(", "));
      picture(area,{...ref,art:ref.coreArt});
@@ -369,15 +492,22 @@ function openLedger(){
  const dialog=$("ledger"),list=$("obsRows"),detail=$("obsDetail"),msg=$("obsCount");
  let rows=observationRows(db),shown=[],active,limit=80,modified=false,busy=false;
  function leave(){return !busy&&(!modified||confirm("Discard this unsaved observation review?"))}
- function close(){if(leave())dialog.close()}
- dialog.oncancel=e=>{e.preventDefault();close()};
+ function close(){if(leave()){dialog.removeAttribute("data-modified");dialog.close()}}
+ dialog.removeAttribute("data-modified");
+ dialog.classList.remove("showReview");
+ $("obsBack").onclick=()=>{
+   if(!leave())return;
+   modified=false;drawDetail();dialog.classList.remove("showReview");
+   list.querySelector(".chosen")?.focus();
+ };
+ dialog.oncancel=e=>{e.preventDefault();if($("obsBack").offsetWidth)$("obsBack").click();else close()};
  $("closeLedger").onclick=close;
  const search=$("obsQuery"),origin=$("obsOrigin"),state=$("obsState");
- search.value="";origin.selectedIndex=state.selectedIndex=0;
+ search.value="";origin.selectedIndex=state.selectedIndex=0;origin.syncChoice();state.syncChoice();
  let previous=["",0,0];
  function update(){
    if(!leave()){[search.value,origin.selectedIndex,state.selectedIndex]=previous;return}
-   previous=[search.value,origin.selectedIndex,state.selectedIndex];limit=80;refresh();
+   previous=[search.value,origin.selectedIndex,state.selectedIndex];limit=80;dialog.classList.remove("showReview");refresh();
  }
  search.oninput=origin.onchange=state.onchange=update;
  function refresh(){
@@ -392,7 +522,7 @@ function openLedger(){
  function drawList(){
    list.replaceChildren();
    for(const row of shown.slice(0,limit)){
-     let card=button(list,"",()=>{if(!leave())return;active=row;modified=false;drawList();drawDetail()},"obsCard"+(active===row?" chosen":""));
+     let card=button(list,"",()=>{if(!leave())return;active=row;modified=false;drawList();drawDetail();dialog.classList.add("showReview");if($("obsBack").offsetWidth)$("obsBack").focus()},"obsCard"+(active===row?" chosen":""));
      el("strong",card,row.material+" · "+shownValue(row));
      el("span",card,row.property.replaceAll("_"," "));
      el("small",card,row.origin+" · "+row.review.status);
@@ -401,7 +531,7 @@ function openLedger(){
    if(shown.length>limit)button(list,"More observations",()=>{limit+=80;drawList()});
  }
  function drawDetail(){
-   detail.replaceChildren();detail.scrollTop=0;
+   dialog.removeAttribute("data-modified");detail.replaceChildren();$("reviewPane").scrollTop=0;
    const r=active;
    if(!r){el("p",detail,"No observations. Try clearing filters or scan a collection with measurement data.");return}
    el("small",detail,r.origin+" · "+r.locator);
@@ -421,11 +551,11 @@ function openLedger(){
    el("h3",detail,"Review this value");
    function field(title,id,tag,value){
      const l=el("label",detail,title);l.htmlFor=id;
-     const n=el(tag,detail);n.id=id;n.value=value||"";n.oninput=()=>modified=true;return n;
+     const n=el(tag,detail);n.id=id;n.value=value||"";n.oninput=()=>{modified=true;dialog.dataset.modified="true"};return n;
    }
    const choice=field("Decision","decision","select");
    for(let v of ["Pending","Accepted","Rejected"])el("option",choice,v);
-   choice.value=r.review.status;
+   choice.value=r.review.status;choiceControl(choice,"Decision");
    const sample=field("Sample or condition ID","sampleId","input",r.review.sample);
    const note=field("Evidence, correction or reason","obsNote","textarea",r.review.note);
    const saveReview=button(detail,"Save review",async()=>{
@@ -447,3 +577,5 @@ function openLedger(){
  };
  refresh();dialog.showModal();
 }
+
+if(window.frameElement)window.frameElement.dispatchEvent(new CustomEvent("psk-ready"));

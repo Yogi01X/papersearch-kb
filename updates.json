@@ -3,9 +3,9 @@
     "knowledge@papersearch.local": {
       "updates": [
         {
-          "version": "0.4.2",
-          "update_link": "https://raw.githubusercontent.com/Yogi01X/papersearch-kb/main/dist/PaperSearch-KB-0.4.2.xpi",
-          "update_hash": "sha256:f6c52d603e0dc42c1bc51d9e394cc12b324a3deea403717c43ac85b0f560ed5a",
+          "version": "0.5.0",
+          "update_link": "https://raw.githubusercontent.com/Yogi01X/papersearch-kb/main/dist/PaperSearch-KB-0.5.0.xpi",
+          "update_hash": "sha256:8f414ad8f59e37aeb982f585e1eab7cf545fe0d68be57d7bf8d60f55646b70c2",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",

@@ -1,9 +1,9 @@
-## Choose a scan folder in Zotero
+## PaperSearch in the Zotero item pane
 
-- Search collection paths with **Choose folder** and confirm with **Use selection**. Switching collections keeps you in the same window unless that workspace is already open.
-- Use **Combine folders** to see how many collections are selected, including those hidden by a search. Clear the selection in one click.
-- Newly created collections appear when you reopen the picker. Long names wrap on smaller screens.
+Select a paper and open **PaperSearch** in the right sidebar. Use **Pop out** for more room and **Return to sidebar** to continue with the same search.
 
-Changing folders does not start a scan. Check the workspace title and subcollection setting, then click **Scan now** or **Rescan**.
+- **All records** now opens a solid panel with clickable rows and a checkmark on the selected filter. This fixes transparent, duplicated text over record cards.
+- Structure comparisons, attachment menus and observation reviews use the same picker.
+- Narrow layouts include Back controls for records and reviews.
 
-From 0.4.1, use **Tools > Plugins > gear > Check for Updates**. For older versions, install the attached XPI once.
+Update from 0.4.1 or later with **Tools > Plugins > gear > Check for Updates**. For earlier versions, install the attached XPI manually.
