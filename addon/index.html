@@ -13,6 +13,13 @@
 <button hidden id="follow" title="Switch to the collection selected in Zotero">Use current collection</button><div id="choices"></div><div id="pickerInfo" role="status"></div>
 <footer><button id="clearFolders">Clear selection</button><button id="dismiss">Cancel</button><button id="openSet" class="primary">Use selection</button></footer></dialog>
 <div id="status" role="status"></div>
+<div id="paperBar" hidden>
+  <div class="seg" role="group" aria-label="Scope">
+    <button id="scopePaper" type="button" aria-pressed="false">This paper</button>
+    <button id="scopeAll" type="button" aria-pressed="true">All papers</button>
+  </div>
+  <div id="contextHint" hidden><span id="contextText"></span><button id="contextAction" type="button"></button></div>
+</div>
 <main><section id="results">
 <nav><input id="query" aria-label="Search records" type="search" placeholder="Search records, papers and evidence…">
 <select id="filter" aria-label="Filter records"><option>All records</option><option>With images</option><option>Structure strings</option><option>Measurements</option><option>PDF figures</option><option>Needs review</option><option>Reviewed</option><option>Archived</option></select>
@@ -34,6 +41,7 @@
 <nav><input id="obsQuery" type="search" placeholder="Material, DOI, processing, value…" aria-label="Search observations">
 <select id="obsOrigin" aria-label="Source"><option>All sources</option><option>Paper Workbench</option><option>Text candidate</option></select>
 <select id="obsState" aria-label="Review status"><option>All statuses</option><option>Pending</option><option>Accepted</option><option>Rejected</option></select>
+<label id="obsPaperWrap" hidden><input id="obsPaper" type="checkbox"> This paper</label>
 <button id="obsCsv">Export filtered CSV</button></nav>
 <div id="obsCount" role="status"></div>
 <div id="obsBody"><div id="obsRows"></div><div id="reviewPane"><button id="obsBack">&larr; Observations</button><div id="obsDetail"></div></div></div>

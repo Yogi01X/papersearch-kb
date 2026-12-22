@@ -1,30 +1,112 @@
 var registration, panels = new Map();
 var indexPromise, sectionID;
-const docks=new Map(), owners=new Map();
+const docks=new Map(), owners=new Map(), dockStates=new WeakMap();
+function resolvePaperContext(win,item,tabType){
+  if(!item)return null;
+  const paper=item.parentID?(item.parentItem||item):item;
+  const col=win?.ZoteroPane?.getSelectedCollections?.()[0];
+  let collectionKey="", collectionName=(Zotero.Libraries.get(paper.libraryID)?.name||"Library")+" / All papers";
+  if(col&&col.libraryID===paper.libraryID&&!col.deleted){
+    collectionKey=col.key;
+    collectionName=col.name;
+  }
+  return {
+    key:paper.key,
+    libraryID:paper.libraryID,
+    title:paper.getField("title")||paper.key,
+    doi:paper.isRegularItem()?(paper.getField("DOI")||""):"",
+    collectionKey,
+    collectionName,
+    tabType:tabType||""
+  };
+}
 function registerDock(){
   const icon="chrome://psknowledge/content/papersearch.svg";
+  const darkIcon="chrome://psknowledge/content/papersearch-dark.svg";
   sectionID=Zotero.ItemPaneManager.registerSection({
     paneID:"papersearch",pluginID:"knowledge@papersearch.local",
-    header:{l10nID:"papersearch-section",l10nArgs:"{}",icon},sidenav:{l10nID:"papersearch-nav",l10nArgs:"{}",icon},
-    onInit:({body})=>body.closest("collapsible-section").setAttribute("label","PaperSearch"),
-    onItemChange:({item,setEnabled})=>setEnabled(!!item),
-    onRender:({body,doc,item})=>{
-      if(!item||body.querySelector(".psk-frame"))return;
+    header:{l10nID:"papersearch-section",l10nArgs:"{}",icon,darkIcon},
+    sidenav:{l10nID:"papersearch-nav",l10nArgs:"{}",icon,darkIcon},
+    sectionButtons:[{
+      type:"popout",
+      icon:"chrome://psknowledge/content/popout.svg",
+      darkIcon:"chrome://psknowledge/content/popout-dark.svg",
+      l10nID:"papersearch-popout",
+      onClick:({body,doc})=>{
+        const w=body.querySelector(".psk-frame")?.contentWindow;
+        if(w?.requestPopout)w.requestPopout();
+        else launch(doc.defaultView).catch(e=>{Zotero.logError(e);doc.defaultView.alert(String(e))});
+      }
+    }],
+    onInit:({body})=>{
+      const section=body.closest("collapsible-section");
+      section?.setAttribute("label","PaperSearch");
+      dockStates.set(body,{section});
+    },
+    onItemChange:({body,doc,item,tabType,setEnabled,setSectionSummary})=>{
+      setEnabled(!!item);
+      const state=dockStates.get(body)||{section:body.closest("collapsible-section")};
+      state.item=item;state.tabType=tabType;state.setSectionSummary=setSectionSummary;
+      dockStates.set(body,state);
+      const w=body.querySelector(".psk-frame")?.contentWindow;
+      if(w?.setCurrentPaper)w.setCurrentPaper(resolvePaperContext(doc.defaultView,item,tabType));
+    },
+    onRender:({body,doc,item,tabType,setSectionSummary})=>{
+      const state=dockStates.get(body)||{section:body.closest("collapsible-section")};
+      state.item=item;state.tabType=tabType;state.setSectionSummary=setSectionSummary;
+      dockStates.set(body,state);
+      if(!item)return;
+      const existing=body.querySelector(".psk-frame");
+      if(existing){
+        state.fitFrame?.();
+        const w=existing.contentWindow;
+        if(w?.setCurrentPaper)w.setCurrentPaper(resolvePaperContext(doc.defaultView,item,tabType));
+        return;
+      }
+      const win=doc.defaultView;
+      const host=body.closest("item-pane")||body.parentElement;
+      const section=body.closest("collapsible-section");
       const frame=doc.createElementNS("http://www.w3.org/1999/xhtml","iframe");
       frame.className="psk-frame";frame.title="PaperSearch";
-      frame.style.cssText="display:block;border:0;width:100%;min-width:0;height:clamp(420px,68vh,780px)";
+      frame.style.cssText="display:block;border:0;width:100%;min-width:0;height:520px";
+      const fitFrame=()=>{
+        const paneH=host?.clientHeight||win?.innerHeight||720;
+        const headH=section?.querySelector(".head")?.getBoundingClientRect().height||36;
+        const avail=Math.max(360,Math.round(paneH-headH-18));
+        const pinned=Boolean(section?.hasAttribute("no-collapse")||section?.closest("[pinned]")||section?.parentElement?.children.length===1);
+        frame.style.height=(pinned?avail:Math.min(avail,Math.max(440,Math.round(paneH*0.76))))+"px";
+      };
+      fitFrame();
+      state.frame=frame;state.host=host;state.section=section;state.fitFrame=fitFrame;
+      if(win?.ResizeObserver&&host){
+        const observer=new win.ResizeObserver(()=>fitFrame());
+        observer.observe(host);
+        state.observer=observer;
+      }
+      if(section){
+        const onToggle=()=>fitFrame();
+        section.addEventListener("toggle",onToggle);
+        state.onToggle=onToggle;
+      }
       frame.addEventListener("psk-ready",async()=>{
         try{
-        if(!frame.contentWindow?.activateWorkspace)return;
-        const win=doc.defaultView, col=win.ZoteroPane.getSelectedCollections()[0];
-        const key=col?.libraryID===item.libraryID?col.key:"";
-        await launch(win,{lib:item.libraryID,key},frame.contentWindow,true);
+          if(!frame.contentWindow?.activateWorkspace)return;
+          const cur=dockStates.get(body);
+          const paperCtx=resolvePaperContext(win,cur?.item||item,cur?.tabType||tabType);
+          const setSummary=text=>{try{dockStates.get(body)?.setSectionSummary?.(text||"")}catch{}};
+          await launch(win,{lib:paperCtx.libraryID,key:paperCtx.collectionKey},frame.contentWindow,true,null,{paper:paperCtx,setSummary});
         }catch(e){Zotero.logError(e);frame.contentWindow?.fail(e)}
       });
       frame.src="chrome://psknowledge/content/index.html";
       body.append(frame);
     },
     onDestroy:({body})=>{
+      const state=dockStates.get(body);
+      if(state){
+        state.observer?.disconnect();
+        if(state.section&&state.onToggle)state.section.removeEventListener("toggle",state.onToggle);
+        dockStates.delete(body);
+      }
       const w=body.querySelector(".psk-frame")?.contentWindow;
       if(w){const key=docks.get(w)?.key;releaseDock(w);if(key)resumeDock(key)}
     }
@@ -108,7 +190,8 @@ function shutdown(){
   for(let window of Zotero.getMainWindows()) onMainWindowUnload({window});
   registration?.destruct();
 }
-async function launch(win,scope,replace,docked=false,view=null){
+async function launch(win,scope,replace,docked=false,view=null,dockMeta=null){
+  const effectiveMeta=dockMeta||(docked&&replace?docks.get(replace)?.dockMeta:null);
   let pane=win.ZoteroPane, lib=scope?.lib??pane.getSelectedLibraryID();
   if(!lib)throw Error("Select a Zotero library first.");
   let col=scope?(scope.key?Zotero.Collections.getByLibraryAndKey(lib,scope.key):null):pane.getSelectedCollections()[0];
@@ -137,12 +220,18 @@ async function launch(win,scope,replace,docked=false,view=null){
   let bridge={
     title:keys.map(k=>folders.find(c=>c.key===k)?.name||k).join(" + "),file,keys,
     docked,view,
+    initialPaper:effectiveMeta?.paper||null,
+    setSummary:effectiveMeta?.setSummary||(()=>{}),
     closed:state=>releasePanel(w,state),
     canDock:()=>Array.from(docks.values()).some(d=>d.key===key),
     popout:state=>launch(win,{lib,key:keys[0],keys},null,false,state),
-    follow:async()=>{
+    follow:async target=>{
+      if(target?.lib){
+        await launch(win,{lib:target.lib,key:target.key||""},w,true,null,effectiveMeta);
+        return;
+      }
       const col=pane.getSelectedCollections()[0];
-      await launch(win,{lib:pane.getSelectedLibraryID(),key:col?.key||""},w,true);
+      await launch(win,{lib:pane.getSelectedLibraryID(),key:col?.key||""},w,true,null,effectiveMeta);
     },
     focusPanel:()=>{(panels.get(key)||owners.get(key))?.focus()},
     listFolders:()=>collectFolders(lib),folder:col?.key||"",library:lib,
@@ -151,7 +240,7 @@ async function launch(win,scope,replace,docked=false,view=null){
       const folders=collectFolders(lib);
       if(!selected.length||selected.some(k=>!folders.some(f=>f.key===k))||
          (selected.length>1&&selected.includes("")))throw Error("Choose folders or the entire library.");
-      await launch(win,{lib,key:selected[0],keys:selected},w,docked);
+      await launch(win,{lib,key:selected[0],keys:selected},w,docked,null,effectiveMeta);
     },
     read:async()=>await IOUtils.exists(file)?JSON.parse(await IOUtils.readUTF8(file)):null,
     write:async data=>{
@@ -231,7 +320,7 @@ async function launch(win,scope,replace,docked=false,view=null){
     const locked=old||(owner&&owner!==w&&!owner.closed);
     if(!locked)await w.activateWorkspace(bridge);
     releaseDock(w);
-    docks.set(w,{key,bridge});
+    docks.set(w,{key,bridge,dockMeta:effectiveMeta});
     if(!locked)owners.set(key,w);
     w.setDetached(!!locked,bridge);
     if(previous)resumeDock(previous.key);

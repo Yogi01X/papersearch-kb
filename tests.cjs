@@ -170,3 +170,38 @@ test("dealkylated repeat units keep both connection atoms",()=>{
  assert.equal(reference("PBTTT-C12").coreScores["PBTTT-C14"],1);
  assert.equal(reference("P3HT").coreScores.P3DDT,1);
 });
+const {paperMatch,sortSourcesForPaper,paperSummary}=require("./addon/core.js");
+test("paperMatch and sortSourcesForPaper prioritize the current paper",()=>{
+ const db=fresh();
+ const terms=dictionary(db.terms);
+ addPaper(db.hits,terms,{key:"P1",title:"Paper 1"},[{text:"P3HT film",kind:"Title"}]);
+ addPaper(db.hits,terms,{key:"P2",title:"Paper 2"},[{text:"P3HT and PBTTT",kind:"Title"}]);
+ const recs=records(db);
+ const p3ht=recs.find(r=>r.id==="term:p3ht");
+ const pbttt=recs.find(r=>r.id==="term:pbttt");
+ assert.equal(paperMatch(p3ht,"P1"),true);
+ assert.equal(paperMatch(pbttt,"P1"),false);
+ assert.equal(paperMatch(pbttt,""),false);
+ const orig=p3ht.sources.map(s=>s.key);
+ assert.deepEqual(orig,["P1","P2"]);
+ const sorted=sortSourcesForPaper(p3ht.sources,"P2");
+ assert.deepEqual(sorted.map(s=>s.key),["P2","P1"]);
+ assert.deepEqual(p3ht.sources.map(s=>s.key),["P1","P2"]);
+ assert.deepEqual(sortSourcesForPaper(p3ht.sources,"").map(s=>s.key),["P1","P2"]);
+});
+test("paperSummary excludes archived records and counts observations",()=>{
+ const db=fresh();
+ const terms=dictionary(db.terms);
+ db.papers=[{key:"P1",title:"Paper 1"},{key:"P2",title:"Paper 2"}];
+ addPaper(db.hits,terms,{key:"P1",title:"Paper 1"},[{text:"P3HT 10 S/cm",kind:"Title"}]);
+ addPaper(db.hits,terms,{key:"P2",title:"Paper 2"},[{text:"PBTTT 20 S/cm",kind:"Title"}]);
+ addPaper(db.hits,terms,{key:"P1",title:"Paper 1"},[{text:"FeCl3",kind:"Title"}]);
+ db.edits["term:fecl3"]={archived:true};
+ const obs=observationRows(db);
+ const s1=paperSummary(db,obs,"P1");
+ assert.deepEqual(s1,{inWorkspace:true,paperRecords:1,totalRecords:2,paperObs:1,totalObs:2});
+ const sNone=paperSummary(db,obs,"P3");
+ assert.deepEqual(sNone,{inWorkspace:false,paperRecords:0,totalRecords:2,paperObs:0,totalObs:2});
+ const sEmpty=paperSummary(db,obs,"");
+ assert.deepEqual(sEmpty,{inWorkspace:false,paperRecords:0,totalRecords:2,paperObs:0,totalObs:2});
+});

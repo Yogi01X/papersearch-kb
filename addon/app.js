@@ -72,12 +72,79 @@ for(const id of ["filter","obsOrigin","obsState"]){
 }
 
 function workspaceView(){
- return {query:$("query").value,filter:$("filter").value,selected,ranking};
+ return {query:$("query").value,filter:$("filter").value,selected,ranking,paperScope};
 }
 async function preparePopout(){
  if(scanning||dirty||document.querySelector("dialog[open]"))return false;
  await pending;
  return !dirty&&!scanning;
+}
+function requestPopout(){
+ if(document.body.classList.contains("detached")){
+   api?.focusPanel?.();return;
+ }
+ if(dirty){status("Save your record before popping out.");return}
+ api?.popout?.(workspaceView())?.catch?.(fail);
+}
+function setCurrentPaper(paper){
+ currentPaper=paper||null;
+ if(!db||!api)return;
+ const info=paperSummary(db,observationRows(db),currentPaper?.key);
+ if(!scopePinnedByUser&&api.docked){
+   paperScope=(info.inWorkspace&&info.paperRecords>0)?"paper":"all";
+ }
+ syncPaperBar(info);syncSummary(info);
+ if(!dirty&&!scanning)render(true);
+}
+function syncContext(){
+ if(!db||!api)return;
+ const info=paperSummary(db,observationRows(db),currentPaper?.key);
+ syncPaperBar(info);syncSummary(info);
+}
+function syncSummary(info){
+ if(!api?.setSummary)return;
+ let text;
+ if(scanning)text="Scanning…";
+ else if(!db?.summary)text="Not scanned";
+ else if(currentPaper?.key&&info.inWorkspace){
+   text=info.paperRecords+" in paper · "+info.totalRecords+" total"+(info.paperObs>0?" · "+info.paperObs+" obs":"");
+ }else if(currentPaper?.key&&!info.inWorkspace){
+   text=info.totalRecords+" records · not scanned";
+ }else{
+   text=info.totalRecords+" records";
+ }
+ api.setSummary(text);
+}
+function syncPaperBar(info){
+ const bar=$("paperBar");
+ const show=Boolean(api?.docked&&currentPaper?.key);
+ bar.hidden=!show;
+ if(!show)return;
+ const sp=$("scopePaper"),sa=$("scopeAll");
+ sp.textContent="This paper ("+info.paperRecords+")";
+ sp.setAttribute("aria-pressed",String(paperScope==="paper"));
+ sa.textContent="All ("+info.totalRecords+")";
+ sa.setAttribute("aria-pressed",String(paperScope==="all"));
+ const hint=$("contextHint"),text=$("contextText"),action=$("contextAction");
+ const drifted=currentPaper.libraryID!==api.library||(api.keys.length===1&&api.folder!==currentPaper.collectionKey);
+ if(drifted){
+   hint.hidden=false;
+   text.textContent="Collection: "+currentPaper.collectionName;
+   text.title=currentPaper.collectionName;
+   action.textContent="Switch";
+   action.disabled=scanning;
+   action.onclick=()=>{if(!scanning&&discard())api.follow({lib:currentPaper.libraryID,key:currentPaper.collectionKey}).catch(fail)};
+ }else if(!info.inWorkspace&&!scanning){
+   hint.hidden=false;
+   text.textContent="Selected paper not in scan";
+   text.title="Selected paper is not in the current scan";
+   action.textContent="Scan";
+   action.disabled=false;
+   action.onclick=()=>scan().catch(fail);
+ }else{
+   hint.hidden=true;
+   action.onclick=null;
+ }
 }
 function setDetached(locked,bridge){
  document.body.classList.toggle("detached",locked);
@@ -104,7 +171,12 @@ document.addEventListener("keydown",event=>{
 });
 
 let db, selected, scanning=false, stop=false, pending=Promise.resolve(), dirty=false, limit=60;
-function status(t){$("status").textContent=t}
+let currentPaper=null, paperScope="all", scopePinnedByUser=false;
+function status(t){
+ const node=$("status");
+ node.textContent=t;node.title=t;
+ node.classList.toggle("important",Boolean(scanning||/^Error\b/.test(t)));
+}
 function fail(e){status("Error · "+e.message);console.error(e)}
 function el(tag,parent,text,cls){
  let n=document.createElement(tag);if(text!==undefined)n.textContent=text;
@@ -117,6 +189,7 @@ async function save(){
  let snapshot=JSON.stringify(db);
  pending=pending.catch(()=>{}).then(()=>api.write(snapshot));
  await pending;
+ syncContext();
 }
 async function activateWorkspace(next){
  await pending;
@@ -124,14 +197,26 @@ async function activateWorkspace(next){
  if(data.version!==1||typeof data.terms!=="string")throw Error("Unsupported database version");
  api=next;db=data;selected=next.view?.selected;dirty=false;limit=60;
  document.body.classList.remove("showRecord");
+ document.body.classList.toggle("docked",!!next.docked);
+ if(next.initialPaper!==undefined)currentPaper=next.initialPaper;
+ if(next.view?.paperScope){
+   paperScope=next.view.paperScope;
+   scopePinnedByUser=true;
+ }else{
+   scopePinnedByUser=false;
+   if(next.docked&&currentPaper?.key){
+     const info=paperSummary(db,observationRows(db),currentPaper.key);
+     paperScope=(info.inWorkspace&&info.paperRecords>0)?"paper":"all";
+   }else{
+     paperScope="all";
+   }
+ }
  $("recordPop").hidden=$("popout").hidden=$("follow").hidden=!api.docked;
  $("dock").hidden=api.docked||!api.canDock();
  $("dock").onclick=()=>{if(!scanning)window.close()};
- $("recordPop").onclick=$("popout").onclick=async()=>{
-   try{if(dirty){status("Save your record before popping out.");return}
-     await api.popout(workspaceView())
-   }catch(e){fail(e)}
- };
+ $("recordPop").onclick=$("popout").onclick=requestPopout;
+ $("scopePaper").onclick=()=>{if(discard()){scopePinnedByUser=true;paperScope="paper";limit=60;render(true)}};
+ $("scopeAll").onclick=()=>{if(discard()){scopePinnedByUser=true;paperScope="all";limit=60;render(true)}};
 
  $("query").value=next.view?.query||"";$("filter").value=next.view?.filter||"All records";
  ranking=next.view?.ranking||"scores";
@@ -226,7 +311,8 @@ async function scan(){
  let input=db.expand===false?db.terms:expandedTerms(db.terms);
  let terms=dictionary(input),hits={},papers=[],readable=0,failed=0,missing=0,reused=0,warning=false,last=0;
  scanning=true;stop=false;$("scan").textContent="Stop";
- for(let id of ["dock","popout","observations","config","new","details","grid","related","scope","query","filterButton"])$(id).inert=true;
+ syncContext();
+ for(let id of ["dock","popout","observations","config","new","details","grid","related","scope","paperBar","query","filterButton"])$(id).inert=true;
  try{
    status("Reading item list…");
    let list=await api.list(db.deep);
@@ -260,7 +346,8 @@ async function scan(){
    await pending.catch(()=>{});await api.write(JSON.stringify(next));db=next;status(summary);render();
  }finally{
    scanning=false;$("scan").textContent="Rescan";
-   for(let id of ["dock","popout","observations","config","new","details","grid","related","scope","query","filterButton"])$(id).inert=false;
+   for(let id of ["dock","popout","observations","config","new","details","grid","related","scope","paperBar","query","filterButton"])$(id).inert=false;
+   syncContext();
  }
 }
 function imageKey(r){return r.cover||r.sources?.find(s=>s.kind==="Image")?.ann}
@@ -276,27 +363,48 @@ function render(refresh=true){
  let all=records(db);
  for(let r of all)if(!r.art&&!r.noArt)r.art=referenceFor(r)?.art;
  let q=norm($("query").value),f=$("filter").value;
+ const pKey=currentPaper?.key||"";
  let rows=all.filter(r=>!!r.archived===(f==="Archived") &&
+   (paperScope!=="paper"||!pKey||paperMatch(r,pKey)) &&
    (f!=="With images"||imageKey(r)||r.art&&!r.noArt) &&
    (f!=="Structure strings"||r.id.startsWith("encoding:")) &&
    (f!=="Measurements"||r.sources.some(s=>s.candidates?.some(x=>x.category==="measurement"))) &&
    (f!=="PDF figures"||r.id.startsWith("image:")) &&
    (f!=="Reviewed"||r.reviewed)&&(f!=="Needs review"||!r.reviewed)&&
-   searchMatch(r,q)).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+   searchMatch(r,q)).sort((a,b)=>{
+     if(paperScope==="all"&&pKey){
+       const am=paperMatch(a,pKey)?1:0,bm=paperMatch(b,pKey)?1:0;
+       if(am!==bm)return bm-am;
+     }
+     return b.count-a.count||a.name.localeCompare(b.name);
+   });
  renderRelated(q,all,f);
+ syncContext();
  $("count").textContent=rows.length+" records · "+all.filter(r=>!r.archived&&!r.reviewed).length+" awaiting review";
  let grid=$("grid");grid.replaceChildren();
  if(!rows.length){
    let msg=el("div",grid,undefined,"empty");
-   el("h2",msg,all.length?"No matching records":"Start a collection of evidence");
-   el("p",msg,all.length?"Change your filters or search.":"Scan for polymer names and research topics, or add your own terms in Scan settings. To capture a structure, draw an area annotation in Zotero and rescan.");
+   const unarchived=all.filter(r=>!r.archived).length;
+   if(paperScope==="paper"&&pKey&&unarchived>0){
+     el("h2",msg,"No matches in this paper");
+     el("p",msg,"Try viewing all records in the current workspace or switching scope.");
+     button(msg,"Show all workspace records ("+unarchived+")",()=>{
+       scopePinnedByUser=true;paperScope="all";limit=60;render(true);
+     },"primary");
+   }else{
+     el("h2",msg,all.length?"No matching records":"Start a collection of evidence");
+     el("p",msg,all.length?"Change your filters or search.":"Scan for polymer names and research topics, or add your own terms in Scan settings. To capture a structure, draw an area annotation in Zotero and rescan.");
+   }
  }
  if(refresh&&!rows.some(r=>r.id===selected))selected=rows[0]?.id;
  for(let r of rows.slice(0,limit)){
    let card=button(grid,"",()=>{if(discard()){selected=r.id;render();showRecord()}},"card"+(selected===r.id?" active":""));
-   picture(card,r);el("strong",card,r.name);
-   el("small",card,r.count+(r.count===1?" paper":" papers")+" · "+(r.reviewed?"Reviewed":"Candidate"));
-   if(imageKey(r)||r.art&&!r.noArt)el("small",card,imageKey(r)?"PDF annotation":"Reference drawing");
+   picture(card,r);
+   const meta=el("div",card,undefined,"cardBody");
+   el("strong",meta,r.name);
+   el("small",meta,r.count+(r.count===1?" paper":" papers")+" · "+(r.reviewed?"Reviewed":"Candidate"));
+   if(imageKey(r)||r.art&&!r.noArt)el("small",meta,imageKey(r)?"PDF annotation":"Reference drawing");
+   if(pKey&&paperScope==="all"&&paperMatch(r,pKey))el("span",meta,"This paper","badge");
  }
  if(rows.length>limit)button(grid,"Show more",()=>{limit+=60;render(false)});
  if(refresh)detail(rows.find(r=>r.id===selected));
@@ -376,12 +484,16 @@ function detail(r){
  },"primary");
  connections(box,r);
  el("h3",box,"Source evidence");
- let sources=db.hits[r.id]?.sources||[];
+ let sources=sortSourcesForPaper(db.hits[r.id]?.sources||[],currentPaper?.key);
  if(!sources.length)el("p",box,"No automatic matches in the latest scan.");
  let pos=0;
  function more(){
    for(let s of sources.slice(pos,pos+30)){
-     let a=el("article",box);el("strong",a,s.title);
+     const isCurrent=Boolean(currentPaper?.key&&s.key===currentPaper.key);
+     let a=el("article",box,undefined,isCurrent?"currentSource":undefined);
+     const head=el("div",a,undefined,"sourceHead");
+     el("strong",head,s.title);
+     if(isCurrent)el("span",head,"This paper","badge");
      el("p",a,s.kind+(s.page?" · PDF page "+s.page:"")+" · "+(s.excerpt||"Image annotation"));
      if(s.doi)el("small",a,"DOI · "+s.doi);
      if(ref?.scopeRules){
@@ -502,18 +614,21 @@ function openLedger(){
  };
  dialog.oncancel=e=>{e.preventDefault();if($("obsBack").offsetWidth)$("obsBack").click();else close()};
  $("closeLedger").onclick=close;
- const search=$("obsQuery"),origin=$("obsOrigin"),state=$("obsState");
+ const search=$("obsQuery"),origin=$("obsOrigin"),state=$("obsState"),obsPaper=$("obsPaper"),obsPaperWrap=$("obsPaperWrap");
+ obsPaperWrap.hidden=!currentPaper?.key;
+ obsPaper.checked=Boolean(currentPaper?.key&&paperScope==="paper");
  search.value="";origin.selectedIndex=state.selectedIndex=0;origin.syncChoice();state.syncChoice();
- let previous=["",0,0];
+ let previous=["",0,0,obsPaper.checked];
  function update(){
-   if(!leave()){[search.value,origin.selectedIndex,state.selectedIndex]=previous;return}
-   previous=[search.value,origin.selectedIndex,state.selectedIndex];limit=80;dialog.classList.remove("showReview");refresh();
+   if(!leave()){[search.value,origin.selectedIndex,state.selectedIndex,obsPaper.checked]=previous;origin.syncChoice();state.syncChoice();return}
+   previous=[search.value,origin.selectedIndex,state.selectedIndex,obsPaper.checked];limit=80;dialog.classList.remove("showReview");refresh();
  }
- search.oninput=origin.onchange=state.onchange=update;
+ search.oninput=origin.onchange=state.onchange=obsPaper.onchange=update;
  function refresh(){
    modified=false;
    const q=norm(search.value);
    shown=rows.filter(r=>(!origin.selectedIndex||r.origin===origin.value)&&(!state.selectedIndex||r.review.status===state.value)&&
+     (!obsPaper.checked||!currentPaper?.key||r.paperKeys.includes(currentPaper.key))&&
      (!q||norm([r.material,r.property,r.title,r.doi,r.structure,r.raw,shownValue(r),conditionText(r),r.review.sample,r.review.note].join(" ")).includes(q)));
    active=shown.find(x=>x.key===active?.key)||shown[0];
    msg.textContent=shown.length+" of "+rows.length+" observations · "+shown.filter(r=>r.origin==="Paper Workbench").length+" from Paper Workbench";

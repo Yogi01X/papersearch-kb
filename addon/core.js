@@ -108,7 +108,24 @@ function pdfChoices(paper,source={}){
    return {key,label:name?(duplicate?name+" ("+key+")":name):"PDF "+key};
  });
 }
-if(typeof module!=="undefined")module.exports={fresh,dictionary,addPaper,records,pdfChoices,normal,candidates};
+function paperMatch(record,paperKey){
+ return Boolean(paperKey&&record?.sources?.some(s=>s.key===paperKey));
+}
+function sortSourcesForPaper(sources,paperKey){
+ if(!paperKey||!sources?.length)return sources||[];
+ const matching=[],rest=[];
+ for(const s of sources)(s.key===paperKey?matching:rest).push(s);
+ return matching.concat(rest);
+}
+function paperSummary(db,obsRows,paperKey){
+ const active=records(db).filter(r=>!r.archived);
+ const inWorkspace=Boolean(paperKey&&db.papers?.some(p=>p.key===paperKey));
+ const paperRecords=paperKey?active.filter(r=>paperMatch(r,paperKey)).length:0;
+ const rows=obsRows||[];
+ const paperObs=paperKey?rows.filter(o=>o.paperKeys?.includes(paperKey)).length:0;
+ return {inWorkspace,paperRecords,totalRecords:active.length,paperObs,totalObs:rows.length};
+}
+if(typeof module!=="undefined")module.exports={fresh,dictionary,addPaper,records,pdfChoices,normal,candidates,paperMatch,sortSourcesForPaper,paperSummary};
 
 function candidates(text){
  const items=[];
