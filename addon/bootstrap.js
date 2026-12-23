@@ -1,9 +1,17 @@
 var registration, panels = new Map();
 var indexPromise, sectionID;
-const docks=new Map(), owners=new Map(), dockStates=new WeakMap();
+const docks=new Map(), owners=new Map(), dockStates=new WeakMap(), windowCleanups=new WeakMap();
+function safeTitle(paper){
+  try{return paper.getDisplayTitle?.()||paper.getField?.("title")||paper.key}
+  catch{return paper.key}
+}
+function safeDOI(paper){
+  try{return paper.isRegularItem?.()?(paper.getField("DOI")||""):""}
+  catch{return ""}
+}
 function resolvePaperContext(win,item,tabType){
   if(!item)return null;
-  const paper=item.parentID?(item.parentItem||item):item;
+  const paper=item.parentID?(Zotero.Items.get(item.parentID)||item.parentItem||item):item;
   const col=win?.ZoteroPane?.getSelectedCollections?.()[0];
   let collectionKey="", collectionName=(Zotero.Libraries.get(paper.libraryID)?.name||"Library")+" / All papers";
   if(col&&col.libraryID===paper.libraryID&&!col.deleted){
@@ -13,8 +21,8 @@ function resolvePaperContext(win,item,tabType){
   return {
     key:paper.key,
     libraryID:paper.libraryID,
-    title:paper.getField("title")||paper.key,
-    doi:paper.isRegularItem()?(paper.getField("DOI")||""):"",
+    title:safeTitle(paper),
+    doi:safeDOI(paper),
     collectionKey,
     collectionName,
     tabType:tabType||""
@@ -64,21 +72,28 @@ function registerDock(){
         return;
       }
       const win=doc.defaultView;
-      const host=body.closest("item-pane")||body.parentElement;
+      const host=body.closest("item-pane, context-pane")||body.closest("item-details")||body.parentElement;
+      const details=body.closest("item-details");
       const section=body.closest("collapsible-section");
       const frame=doc.createElementNS("http://www.w3.org/1999/xhtml","iframe");
       frame.className="psk-frame";frame.title="PaperSearch";
       frame.style.cssText="display:block;border:0;width:100%;min-width:0;height:520px";
       const fitFrame=()=>{
+        if(!frame.isConnected)return;
         const paneH=host?.clientHeight||win?.innerHeight||720;
         const headH=section?.querySelector(".head")?.getBoundingClientRect().height||36;
         const avail=Math.max(360,Math.round(paneH-headH-18));
-        const pinned=Boolean(section?.hasAttribute("no-collapse")||section?.closest("[pinned]")||section?.parentElement?.children.length===1);
-        frame.style.height=(pinned?avail:Math.min(avail,Math.max(440,Math.round(paneH*0.76))))+"px";
+        const pinned=Boolean(
+          (sectionID&&details?.getAttribute("pinnedPane")===sectionID)||
+          section?.hasAttribute("no-collapse")||
+          section?.parentElement?.children.length===1
+        );
+        const nextH=(pinned?avail:Math.min(avail,Math.max(440,Math.round(paneH*0.76))))+"px";
+        if(frame.style.height!==nextH)frame.style.height=nextH;
       };
       fitFrame();
       state.frame=frame;state.host=host;state.section=section;state.fitFrame=fitFrame;
-      if(win?.ResizeObserver&&host){
+      if(win?.ResizeObserver&&host&&host!==section&&!section?.contains(host)){
         const observer=new win.ResizeObserver(()=>fitFrame());
         observer.observe(host);
         state.observer=observer;
@@ -91,10 +106,13 @@ function registerDock(){
       frame.addEventListener("psk-ready",async()=>{
         try{
           if(!frame.contentWindow?.activateWorkspace)return;
-          const cur=dockStates.get(body);
-          const paperCtx=resolvePaperContext(win,cur?.item||item,cur?.tabType||tabType);
+          const getPaper=()=>{
+            const s=dockStates.get(body);
+            return resolvePaperContext(win,s?.item||item,s?.tabType||tabType);
+          };
+          const paperCtx=getPaper();
           const setSummary=text=>{try{dockStates.get(body)?.setSectionSummary?.(text||"")}catch{}};
-          await launch(win,{lib:paperCtx.libraryID,key:paperCtx.collectionKey},frame.contentWindow,true,null,{paper:paperCtx,setSummary});
+          await launch(win,{lib:paperCtx.libraryID,key:paperCtx.collectionKey},frame.contentWindow,true,null,{getPaper,setSummary});
         }catch(e){Zotero.logError(e);frame.contentWindow?.fail(e)}
       });
       frame.src="chrome://psknowledge/content/index.html";
@@ -178,8 +196,54 @@ function onMainWindowLoad({window}) {
     el.addEventListener("command",()=>launch(window).catch(e=>{Zotero.logError(e); window.alert(String(e))}));
     menu.appendChild(el);
   }
+  windowCleanups.get(window)?.();
+  const onSidenavClick=event=>{
+    if(!sectionID||event.button!==0)return;
+    const btn=event.target?.closest?.("item-pane-sidenav .btn[data-pane]");
+    if(!btn||btn.dataset.pane!==sectionID)return;
+    const sn=btn.closest("item-pane-sidenav");
+    const pane=sn?.closest("item-pane, context-pane");
+    if(pane?.id==="zotero-item-pane"&&pane.getAttribute("view-type")!=="item"){
+      launch(window).catch(e=>{Zotero.logError(e);window.alert(String(e))});
+      return;
+    }
+    const detail=event.detail||1;
+    window.setTimeout(async()=>{
+      try{
+        if(pane?.collapsed)pane.collapsed=false;
+        const container=sn?.container;
+        const sec=container?.getPane?.(sectionID)||doc.querySelector(`item-pane-custom-section[data-pane="${window.CSS.escape(sectionID)}"]`);
+        if(!sec)return;
+        const cs=sec.querySelector("collapsible-section");
+        if(cs&&!cs.open)cs.open=true;
+        if(!sec.querySelector(".psk-frame")){
+          if(sec._forceRenderAll)await sec._forceRenderAll();
+          else sec.render?.();
+        }
+        const body=sec.querySelector('[data-type="body"]');
+        const fit=()=>dockStates.get(body)?.fitFrame?.();
+        fit();
+        window.setTimeout(fit,180);
+        if(detail<=1){
+          await container?.scrollToPane?.(sectionID,"smooth");
+          const parent=sec.parentElement;
+          if(parent){
+            const sr=sec.getBoundingClientRect(), pr=parent.getBoundingClientRect();
+            if(Math.abs(sr.top-pr.top)>40||sr.bottom<=pr.top||sr.top>=pr.bottom){
+              sec.scrollIntoView({block:"start"});
+            }
+          }
+        }
+        sec.querySelector(".psk-frame")?.focus?.();
+      }catch(e){Zotero.logError(e)}
+    },0);
+  };
+  doc.addEventListener("click",onSidenavClick,false);
+  windowCleanups.set(window,()=>doc.removeEventListener("click",onSidenavClick,false));
 }
 function onMainWindowUnload({window}){
+  windowCleanups.get(window)?.();
+  windowCleanups.delete(window);
   for(let id of ["menu_ToolsPopup","zotero-collectionmenu"]) window.document.getElementById("psk-"+id)?.remove();
 }
 function shutdown(){
@@ -220,7 +284,7 @@ async function launch(win,scope,replace,docked=false,view=null,dockMeta=null){
   let bridge={
     title:keys.map(k=>folders.find(c=>c.key===k)?.name||k).join(" + "),file,keys,
     docked,view,
-    initialPaper:effectiveMeta?.paper||null,
+    initialPaper:effectiveMeta?.getPaper?effectiveMeta.getPaper():(effectiveMeta?.paper||null),
     setSummary:effectiveMeta?.setSummary||(()=>{}),
     closed:state=>releasePanel(w,state),
     canDock:()=>Array.from(docks.values()).some(d=>d.key===key),

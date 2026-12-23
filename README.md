@@ -1,8 +1,8 @@
 # PaperSearch KB
 
-[![Download XPI v0.5.1](https://img.shields.io/badge/Download_XPI-v0.5.1-2e7d32?style=for-the-badge&logo=zotero&logoColor=white)](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.5.1/dist/PaperSearch-KB-0.5.1.xpi)
+[![Download XPI v0.5.2](https://img.shields.io/badge/Download_XPI-v0.5.2-2e7d32?style=for-the-badge&logo=zotero&logoColor=white)](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.5.2/dist/PaperSearch-KB-0.5.2.xpi)
 [![Installation guide](https://img.shields.io/badge/Installation-guide-2e7d32?style=for-the-badge)](#install)
-[![Download source ZIP](https://img.shields.io/badge/Source-ZIP-2e7d32?style=for-the-badge&logo=github)](https://github.com/Yogi01X/papersearch-kb/archive/refs/tags/v0.5.1.zip)
+[![Download source ZIP](https://img.shields.io/badge/Source-ZIP-2e7d32?style=for-the-badge&logo=github)](https://github.com/Yogi01X/papersearch-kb/archive/refs/tags/v0.5.2.zip)
 
 [![Zotero 10](https://img.shields.io/badge/Zotero-10-2e7d32)](#install)
 [![Tests](https://github.com/Yogi01X/papersearch-kb/actions/workflows/test.yml/badge.svg)](https://github.com/Yogi01X/papersearch-kb/actions/workflows/test.yml)
@@ -13,12 +13,12 @@ Search polymer literature in Zotero, compare repeat units and trace measurements
 
 ## Install
 
-1. Download [PaperSearch-KB-0.5.1.xpi](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.5.1/dist/PaperSearch-KB-0.5.1.xpi). Save the file if your browser offers to install it.
+1. Download [PaperSearch-KB-0.5.2.xpi](https://github.com/Yogi01X/papersearch-kb/raw/refs/tags/v0.5.2/dist/PaperSearch-KB-0.5.2.xpi). Save the file if your browser offers to install it.
 2. In Zotero Desktop 10, open **Tools → Plugins → gear → Install Plugin From File** and select the XPI.
 3. Select a paper and open **PaperSearch** in the right-hand item pane. Use **This paper / All** to focus on the selected paper or the full workspace, or choose **Pop out** for a separate window. You can also open **Tools > PaperSearch Knowledge Base**.
 4. Use **Choose folder** to search for a Zotero collection or **Combine folders** to select several. Click **Use selection**, then **Scan now**.
 
-Already running v0.4.1 or later? Choose **Tools → Plugins → gear → Check for Updates** to check on demand. Background installation follows your Zotero preferences. For v0.4.0 or earlier, install v0.5.1 manually once to enable future updates. [Update feed](updates.json)
+Already running v0.4.1 or later? Choose **Tools → Plugins → gear → Check for Updates** to check on demand. Background installation follows your Zotero preferences. For v0.4.0 or earlier, install v0.5.2 manually once to enable future updates. [Update feed](updates.json)
 
 Use **All records** to open the filter panel. Click a row to apply it, or press Escape to cancel. Selecting **All records** restores the unarchived results for the current search.
 
