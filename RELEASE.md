@@ -1,11 +1,10 @@
-## Sidebar click, pinning & context fixes
+## Dedicated full-height sidebar view
 
-PaperSearch 0.5.2 fixes right-hand sidebar interaction issues in Zotero 10:
+PaperSearch 0.5.3 turns the Zotero right-hand **PaperSearch** icon into a dedicated sidebar view (similar to chat sidebars such as `zotero-llm`):
 
-- **PaperSearch sidebar icon click**: Clicking the PaperSearch icon in the right-hand item pane now reliably expands a collapsed section, ensures the docked view is mounted, scrolls it into view, and focuses the panel. When no single item is selected, clicking it opens the workspace window instead.
-- **Full-height pinning**: Double-clicking the sidebar icon to pin **PaperSearch** now detects Zotero 10's `pinnedPane` attribute and expands the docked frame to fill the pane height.
-- **Live paper context on `Switch` and folder changes**: Switching collections via **Switch**, **Choose folder**, or **Combine folders** now preserves the currently selected paper instead of reverting to the first paper opened when the sidebar mounted.
-- **PDF Reader sizing**: Dynamic `ResizeObserver` sizing now tracks `<context-pane>` / `<item-pane>` cleanly without self-resize loops.
-- **Standalone Notes**: Selecting a standalone Note item no longer throws when resolving title/DOI metadata.
+- **Hidden until clicked**: PaperSearch stays out of the stacked Info / Abstract / Tags list by default.
+- **Full-height exclusive view**: Clicking the **PaperSearch** icon in the right-hand sidebar hides the other detail sections and displays PaperSearch across the entire pane height.
+- **Easy toggle back**: Click any other sidebar icon (Info, Abstract, Notes, Tags, Related, etc.) or click the **PaperSearch** icon again to return to the normal item details view.
+- **Coexists with `zotero-llm` & PDF Reader**: Switching to PaperSearch cleanly exits `zotero-llm` chat view and sizes smoothly via flexbox inside both `<item-pane>` and `<context-pane>`.
 
 Update from 0.4.1 or later with **Tools > Plugins > gear > Check for Updates**. For earlier versions, install the attached XPI manually.

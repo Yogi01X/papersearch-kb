@@ -28,6 +28,96 @@ function resolvePaperContext(win,item,tabType){
     tabType:tabType||""
   };
 }
+const DEDICATED_STYLE_ID = "psk-dedicated-pane-style";
+const DEDICATED_CSS = `
+:root:not([data-psk-pane-view="papersearch"]) item-pane-custom-section.psk-dedicated-pane {
+  display: none !important;
+}
+:root[data-psk-pane-view="papersearch"] item-details .zotero-view-item-main {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+:root[data-psk-pane-view="papersearch"] item-details item-pane-header,
+:root[data-psk-pane-view="papersearch"] item-details .zotero-view-item > [data-pane]:not(.psk-dedicated-pane),
+:root[data-psk-pane-view="papersearch"] item-pane-custom-section.psk-dedicated-pane > collapsible-section > .head {
+  display: none !important;
+}
+:root[data-psk-pane-view="papersearch"] item-details .zotero-view-item {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+:root[data-psk-pane-view="papersearch"] item-details .zotero-view-item::before,
+:root[data-psk-pane-view="papersearch"] item-details .zotero-view-item::after {
+  display: none !important;
+}
+:root[data-psk-pane-view="papersearch"] item-pane-custom-section.psk-dedicated-pane,
+:root[data-psk-pane-view="papersearch"] item-pane-custom-section.psk-dedicated-pane > collapsible-section,
+:root[data-psk-pane-view="papersearch"] item-pane-custom-section.psk-dedicated-pane > collapsible-section > [data-type="body"] {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+:root[data-psk-pane-view="papersearch"] item-pane-custom-section.psk-dedicated-pane .psk-frame {
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+:root[data-psk-pane-view="papersearch"] item-pane-sidenav .btn[data-psk-active="true"] {
+  background-color: var(--fill-quinary) !important;
+  border-radius: 5px;
+}
+`;
+function clearDedicatedView(doc){
+  doc.documentElement.removeAttribute("data-psk-pane-view");
+  for(const el of doc.querySelectorAll("item-pane-sidenav .btn[data-psk-active]")){
+    el.removeAttribute("data-psk-active");
+  }
+}
+function mountFrame({body,doc,item,tabType,setSectionSummary}){
+  const state=dockStates.get(body)||{section:body.closest("collapsible-section")};
+  state.item=item;state.tabType=tabType;state.setSectionSummary=setSectionSummary;
+  dockStates.set(body,state);
+  if(!item)return;
+  const existing=body.querySelector(".psk-frame");
+  if(existing){
+    const w=existing.contentWindow;
+    if(w?.setCurrentPaper)w.setCurrentPaper(resolvePaperContext(doc.defaultView,item,tabType));
+    return;
+  }
+  const win=doc.defaultView;
+  const frame=doc.createElementNS("http://www.w3.org/1999/xhtml","iframe");
+  frame.className="psk-frame";frame.title="PaperSearch";
+  frame.style.cssText="display:block;border:0;width:100%;height:100%;min-width:0;min-height:0;flex:1 1 0;";
+  state.frame=frame;
+  frame.addEventListener("psk-ready",async()=>{
+    try{
+      if(!frame.contentWindow?.activateWorkspace)return;
+      const getPaper=()=>{
+        const s=dockStates.get(body);
+        return resolvePaperContext(win,s?.item||item,s?.tabType||tabType);
+      };
+      const paperCtx=getPaper();
+      const setSummary=text=>{try{dockStates.get(body)?.setSectionSummary?.(text||"")}catch{}};
+      await launch(win,{lib:paperCtx.libraryID,key:paperCtx.collectionKey},frame.contentWindow,true,null,{getPaper,setSummary});
+    }catch(e){Zotero.logError(e);frame.contentWindow?.fail(e)}
+  });
+  frame.src="chrome://psknowledge/content/index.html";
+  body.append(frame);
+}
 function registerDock(){
   const icon="chrome://psknowledge/content/papersearch.svg";
   const darkIcon="chrome://psknowledge/content/papersearch-dark.svg";
@@ -47,8 +137,13 @@ function registerDock(){
       }
     }],
     onInit:({body})=>{
+      body.closest("item-pane-custom-section")?.classList.add("psk-dedicated-pane");
       const section=body.closest("collapsible-section");
-      section?.setAttribute("label","PaperSearch");
+      if(section){
+        section.setAttribute("label","PaperSearch");
+        section.collapsible=false;
+        section.setAttribute("open","true");
+      }
       dockStates.set(body,{section});
     },
     onItemChange:({body,doc,item,tabType,setEnabled,setSectionSummary})=>{
@@ -60,71 +155,10 @@ function registerDock(){
       if(w?.setCurrentPaper)w.setCurrentPaper(resolvePaperContext(doc.defaultView,item,tabType));
     },
     onRender:({body,doc,item,tabType,setSectionSummary})=>{
-      const state=dockStates.get(body)||{section:body.closest("collapsible-section")};
-      state.item=item;state.tabType=tabType;state.setSectionSummary=setSectionSummary;
-      dockStates.set(body,state);
-      if(!item)return;
-      const existing=body.querySelector(".psk-frame");
-      if(existing){
-        state.fitFrame?.();
-        const w=existing.contentWindow;
-        if(w?.setCurrentPaper)w.setCurrentPaper(resolvePaperContext(doc.defaultView,item,tabType));
-        return;
-      }
-      const win=doc.defaultView;
-      const host=body.closest("item-pane, context-pane")||body.closest("item-details")||body.parentElement;
-      const details=body.closest("item-details");
-      const section=body.closest("collapsible-section");
-      const frame=doc.createElementNS("http://www.w3.org/1999/xhtml","iframe");
-      frame.className="psk-frame";frame.title="PaperSearch";
-      frame.style.cssText="display:block;border:0;width:100%;min-width:0;height:520px";
-      const fitFrame=()=>{
-        if(!frame.isConnected)return;
-        const paneH=host?.clientHeight||win?.innerHeight||720;
-        const headH=section?.querySelector(".head")?.getBoundingClientRect().height||36;
-        const avail=Math.max(360,Math.round(paneH-headH-18));
-        const pinned=Boolean(
-          (sectionID&&details?.getAttribute("pinnedPane")===sectionID)||
-          section?.hasAttribute("no-collapse")||
-          section?.parentElement?.children.length===1
-        );
-        const nextH=(pinned?avail:Math.min(avail,Math.max(440,Math.round(paneH*0.76))))+"px";
-        if(frame.style.height!==nextH)frame.style.height=nextH;
-      };
-      fitFrame();
-      state.frame=frame;state.host=host;state.section=section;state.fitFrame=fitFrame;
-      if(win?.ResizeObserver&&host&&host!==section&&!section?.contains(host)){
-        const observer=new win.ResizeObserver(()=>fitFrame());
-        observer.observe(host);
-        state.observer=observer;
-      }
-      if(section){
-        const onToggle=()=>fitFrame();
-        section.addEventListener("toggle",onToggle);
-        state.onToggle=onToggle;
-      }
-      frame.addEventListener("psk-ready",async()=>{
-        try{
-          if(!frame.contentWindow?.activateWorkspace)return;
-          const getPaper=()=>{
-            const s=dockStates.get(body);
-            return resolvePaperContext(win,s?.item||item,s?.tabType||tabType);
-          };
-          const paperCtx=getPaper();
-          const setSummary=text=>{try{dockStates.get(body)?.setSectionSummary?.(text||"")}catch{}};
-          await launch(win,{lib:paperCtx.libraryID,key:paperCtx.collectionKey},frame.contentWindow,true,null,{getPaper,setSummary});
-        }catch(e){Zotero.logError(e);frame.contentWindow?.fail(e)}
-      });
-      frame.src="chrome://psknowledge/content/index.html";
-      body.append(frame);
+      mountFrame({body,doc,item,tabType,setSectionSummary});
     },
     onDestroy:({body})=>{
-      const state=dockStates.get(body);
-      if(state){
-        state.observer?.disconnect();
-        if(state.section&&state.onToggle)state.section.removeEventListener("toggle",state.onToggle);
-        dockStates.delete(body);
-      }
+      dockStates.delete(body);
       const w=body.querySelector(".psk-frame")?.contentWindow;
       if(w){const key=docks.get(w)?.key;releaseDock(w);if(key)resumeDock(key)}
     }
@@ -187,6 +221,11 @@ async function startup({rootURI}) {
 function onMainWindowLoad({window}) {
   let doc=window.document;
   doc.l10n.addResourceIds(['papersearch.ftl']);
+  doc.getElementById(DEDICATED_STYLE_ID)?.remove();
+  const style=doc.createElementNS("http://www.w3.org/1999/xhtml","style");
+  style.id=DEDICATED_STYLE_ID;
+  style.textContent=DEDICATED_CSS;
+  doc.documentElement.appendChild(style);
   for(let [id,label] of [["menu_ToolsPopup","PaperSearch Knowledge Base…"],["zotero-collectionmenu","Open Knowledge Base…"]]){
     let menu=doc.getElementById(id);
     if(!menu || doc.getElementById("psk-"+id)) continue;
@@ -198,48 +237,67 @@ function onMainWindowLoad({window}) {
   }
   windowCleanups.get(window)?.();
   const onSidenavClick=event=>{
-    if(!sectionID||event.button!==0)return;
+    if(event.button!==0)return;
     const btn=event.target?.closest?.("item-pane-sidenav .btn[data-pane]");
-    if(!btn||btn.dataset.pane!==sectionID)return;
+    if(!btn)return;
+    const isOurs=Boolean(sectionID&&btn.dataset.pane===sectionID);
+    if(!isOurs){
+      clearDedicatedView(doc);
+      return;
+    }
     const sn=btn.closest("item-pane-sidenav");
     const pane=sn?.closest("item-pane, context-pane");
+    event.preventDefault();
+    event.stopImmediatePropagation();
     if(pane?.id==="zotero-item-pane"&&pane.getAttribute("view-type")!=="item"){
+      clearDedicatedView(doc);
       launch(window).catch(e=>{Zotero.logError(e);window.alert(String(e))});
       return;
     }
-    const detail=event.detail||1;
-    window.setTimeout(async()=>{
-      try{
-        if(pane?.collapsed)pane.collapsed=false;
-        const container=sn?.container;
-        const sec=container?.getPane?.(sectionID)||doc.querySelector(`item-pane-custom-section[data-pane="${window.CSS.escape(sectionID)}"]`);
-        if(!sec)return;
-        const cs=sec.querySelector("collapsible-section");
-        if(cs&&!cs.open)cs.open=true;
-        if(!sec.querySelector(".psk-frame")){
-          if(sec._forceRenderAll)await sec._forceRenderAll();
-          else sec.render?.();
-        }
-        const body=sec.querySelector('[data-type="body"]');
-        const fit=()=>dockStates.get(body)?.fitFrame?.();
-        fit();
-        window.setTimeout(fit,180);
-        if(detail<=1){
-          await container?.scrollToPane?.(sectionID,"smooth");
-          const parent=sec.parentElement;
-          if(parent){
-            const sr=sec.getBoundingClientRect(), pr=parent.getBoundingClientRect();
-            if(Math.abs(sr.top-pr.top)>40||sr.bottom<=pr.top||sr.top>=pr.bottom){
-              sec.scrollIntoView({block:"start"});
-            }
+    if(doc.documentElement.getAttribute("data-psk-pane-view")==="papersearch"&&!pane?.collapsed){
+      clearDedicatedView(doc);
+      return;
+    }
+    if(doc.documentElement.getAttribute("data-llm-pane-view")==="chat"){
+      doc.documentElement.setAttribute("data-llm-pane-view","details");
+    }
+    if(sn?._contextNotesPane&&sn._contextNotesPaneVisible){
+      sn._contextNotesPaneVisible=false;
+    }
+    if(pane?.collapsed)pane.collapsed=false;
+    clearDedicatedView(doc);
+    doc.documentElement.setAttribute("data-psk-pane-view","papersearch");
+    btn.setAttribute("data-psk-active","true");
+    const container=sn?.container;
+    const sec=container?.getPane?.(sectionID)||doc.querySelector("item-pane-custom-section.psk-dedicated-pane");
+    if(!sec)return;
+    sec.classList.add("psk-dedicated-pane");
+    sec.hidden=false;
+    const cs=sec.querySelector("collapsible-section");
+    if(cs){cs.collapsible=false;cs.setAttribute("open","true")}
+    const body=sec.querySelector('[data-type="body"]');
+    if(!sec.querySelector(".psk-frame")){
+      if(sec._forceRenderAll){
+        Promise.resolve(sec._forceRenderAll()).then(()=>{
+          if(!sec.querySelector(".psk-frame")&&body){
+            const it=sec.item||window.ZoteroPane?.getSelectedItems?.()[0];
+            if(it)mountFrame({body,doc,item:it,tabType:sec.tabType||"",setSectionSummary:dockStates.get(body)?.setSectionSummary});
           }
-        }
-        sec.querySelector(".psk-frame")?.focus?.();
-      }catch(e){Zotero.logError(e)}
-    },0);
+          sec.querySelector(".psk-frame")?.focus?.();
+        }).catch(e=>Zotero.logError(e));
+      }else if(body){
+        const it=sec.item||window.ZoteroPane?.getSelectedItems?.()[0];
+        if(it)mountFrame({body,doc,item:it,tabType:sec.tabType||"",setSectionSummary:dockStates.get(body)?.setSectionSummary});
+      }
+    }
+    sec.querySelector(".psk-frame")?.focus?.();
   };
-  doc.addEventListener("click",onSidenavClick,false);
-  windowCleanups.set(window,()=>doc.removeEventListener("click",onSidenavClick,false));
+  doc.addEventListener("click",onSidenavClick,true);
+  windowCleanups.set(window,()=>{
+    doc.removeEventListener("click",onSidenavClick,true);
+    clearDedicatedView(doc);
+    doc.getElementById(DEDICATED_STYLE_ID)?.remove();
+  });
 }
 function onMainWindowUnload({window}){
   windowCleanups.get(window)?.();
